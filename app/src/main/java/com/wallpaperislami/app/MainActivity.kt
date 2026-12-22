@@ -17,6 +17,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,17 +29,22 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var previewCard: LinearLayout
-    private lateinit var badgeTv: TextView
-    private lateinit var arabicTv: TextView
-    private lateinit var transTv: TextView
-    private lateinit var sourceTv: TextView
+    private lateinit var titleTv: TextView
+    private lateinit var subtitleTv: TextView
+    private lateinit var previewIv: ImageView
     private lateinit var prayerSummaryTv: TextView
     private lateinit var prayerDetailTv: TextView
+    private lateinit var prevBtn: Button
+    private lateinit var nextBtn: Button
+    private lateinit var applyBtn: Button
     private lateinit var themeBtn: Button
+    private lateinit var timeTintBtn: Button
+    private lateinit var langBtn: Button
     private lateinit var gpsBtn: Button
     private lateinit var cityBtn: Button
     private lateinit var autoBtn: Button
+    private lateinit var standByPreviewBtn: Button
+    private lateinit var openDreamBtn: Button
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -48,7 +54,12 @@ class MainActivity : AppCompatActivity() {
         if (granted) {
             fetchDeviceLocation()
         } else {
-            Toast.makeText(this, "Izin lokasi ditolak. Kamu tetap bisa pilih kota manual.", Toast.LENGTH_SHORT).show()
+            val isEn = QuoteData.isEnglish(this)
+            Toast.makeText(
+                this,
+                if (isEn) "Location denied. You can still select a city manually." else "Izin lokasi ditolak. Kamu tetap bisa pilih kota manual.",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -65,81 +76,57 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(44, 52, 44, 60)
+            setPadding(40, 44, 40, 56)
         }
 
-        val title = TextView(this).apply {
-            text = "Wallpaper Islami v1.1"
-            textSize = 24f
+        titleTv = TextView(this).apply {
+            textSize = 23f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(0xFFFFFFFF.toInt())
         }
-        val subtitle = TextView(this).apply {
-            text = "Lock Screen Ayat/Hadits • GPS Otomatis • Mode Charge"
-            textSize = 13f
+        subtitleTv = TextView(this).apply {
+            textSize = 12.5f
             setTextColor(0xFF94A3B8.toInt())
-            setPadding(0, 4, 0, 28)
+            setPadding(0, 4, 0, 22)
         }
 
-        previewCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(44, 52, 44, 52)
+        // Exact rendered preview of the Full HD Lock Screen wallpaper!
+        previewIv = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                920
+            ).apply {
+                bottomMargin = 16
+            }
+            scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        badgeTv = TextView(this).apply {
-            textSize = 11f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 16)
-        }
-        arabicTv = TextView(this).apply {
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 20)
-        }
-        transTv = TextView(this).apply {
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 16)
-        }
-        sourceTv = TextView(this).apply {
-            textSize = 12f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            gravity = Gravity.CENTER
-        }
-        previewCard.addView(badgeTv)
-        previewCard.addView(arabicTv)
-        previewCard.addView(transTv)
-        previewCard.addView(sourceTv)
 
         prayerSummaryTv = TextView(this).apply {
-            textSize = 13f
+            textSize = 12.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(0xFF6EE7B7.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 4)
+            setPadding(0, 8, 0, 4)
         }
         prayerDetailTv = TextView(this).apply {
-            textSize = 11.5f
+            textSize = 11f
             setTextColor(0xFFCBD5E1.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 20)
+            setPadding(0, 0, 0, 18)
         }
 
         val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val prevBtn = Button(this).apply {
-            text = "← Sebelumnya"
+        prevBtn = Button(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
                 QuoteData.setQuoteIndex(this@MainActivity, QuoteData.getQuoteIndex(this@MainActivity) - 1)
                 render()
             }
         }
-        val nextBtn = Button(this).apply {
-            text = "Berikutnya →"
+        nextBtn = Button(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
                 QuoteData.setQuoteIndex(this@MainActivity, QuoteData.getQuoteIndex(this@MainActivity) + 1)
@@ -149,25 +136,23 @@ class MainActivity : AppCompatActivity() {
         navRow.addView(prevBtn)
         navRow.addView(nextBtn)
 
-        val applyBtn = Button(this).apply {
-            text = "Pasang Jadi Wallpaper Lock Screen"
+        applyBtn = Button(this).apply {
             setOnClickListener {
                 val q = QuoteData.quotes[QuoteData.getQuoteIndex(this@MainActivity)]
                 val t = QuoteData.themes[QuoteData.getThemeIndex(this@MainActivity)]
                 val c = QuoteData.getActiveCity(this@MainActivity)
-                val ok = WallpaperRenderer.applyLockScreenWallpaper(this@MainActivity, q, t, c)
+                val isEn = QuoteData.isEnglish(this@MainActivity)
+                val useTint = QuoteData.isTimeTintEnabled(this@MainActivity)
+                val ok = WallpaperRenderer.applyLockScreenWallpaper(this@MainActivity, q, t, c, isEn, useTint)
                 Toast.makeText(
                     this@MainActivity,
-                    if (ok) "Wallpaper lock screen berhasil dipasang!" else "Gagal memasang wallpaper.",
+                    if (ok) {
+                        if (isEn) "Full HD lock screen wallpaper applied!" else "Wallpaper Full HD lock screen berhasil dipasang!"
+                    } else {
+                        if (isEn) "Failed to apply wallpaper." else "Gagal memasang wallpaper."
+                    },
                     Toast.LENGTH_SHORT
                 ).show()
-            }
-        }
-
-        gpsBtn = Button(this).apply {
-            text = "Deteksi Lokasi Otomatis (GPS)"
-            setOnClickListener {
-                requestAndFetchLocation()
             }
         }
 
@@ -176,6 +161,25 @@ class MainActivity : AppCompatActivity() {
                 QuoteData.setThemeIndex(this@MainActivity, QuoteData.getThemeIndex(this@MainActivity) + 1)
                 render()
             }
+        }
+
+        timeTintBtn = Button(this).apply {
+            setOnClickListener {
+                val cur = QuoteData.isTimeTintEnabled(this@MainActivity)
+                QuoteData.setTimeTintEnabled(this@MainActivity, !cur)
+                render()
+            }
+        }
+
+        langBtn = Button(this).apply {
+            setOnClickListener {
+                QuoteData.toggleLanguage(this@MainActivity)
+                render()
+            }
+        }
+
+        gpsBtn = Button(this).apply {
+            setOnClickListener { requestAndFetchLocation() }
         }
 
         cityBtn = Button(this).apply {
@@ -187,45 +191,51 @@ class MainActivity : AppCompatActivity() {
 
         autoBtn = Button(this).apply {
             setOnClickListener {
+                val isEn = QuoteData.isEnglish(this@MainActivity)
                 val currentlyOn = QuoteData.isAutoEnabled(this@MainActivity)
                 if (currentlyOn) {
                     WallpaperWorker.cancel(this@MainActivity)
-                    Toast.makeText(this@MainActivity, "Ganti otomatis dimatikan.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, if (isEn) "Auto-change turned off." else "Ganti otomatis dimatikan.", Toast.LENGTH_SHORT).show()
                 } else {
                     WallpaperWorker.schedule(this@MainActivity, 6)
-                    Toast.makeText(this@MainActivity, "Aktif! Wallpaper ganti otomatis tiap 6 jam.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, if (isEn) "Auto-change enabled (every 6h)." else "Aktif! Wallpaper ganti otomatis tiap 6 jam.", Toast.LENGTH_SHORT).show()
                 }
                 render()
             }
         }
 
-        val standByPreviewBtn = Button(this).apply {
-            text = "Buka Pratinjau Mode Charge (Portrait/Lanskap)"
+        standByPreviewBtn = Button(this).apply {
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, StandByActivity::class.java))
             }
         }
 
-        val openDreamBtn = Button(this).apply {
-            text = "Atur Screen Saver Saat Di-Charge"
+        openDreamBtn = Button(this).apply {
             setOnClickListener {
+                val isEn = QuoteData.isEnglish(this@MainActivity)
                 try {
                     startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
                 } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Buka Pengaturan → Tampilan → Screen saver.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (isEn) "Open Settings → Display → Screen saver." else "Buka Pengaturan → Tampilan → Screen saver.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
 
-        root.addView(title)
-        root.addView(subtitle)
-        root.addView(previewCard)
+        root.addView(titleTv)
+        root.addView(subtitleTv)
+        root.addView(previewIv)
         root.addView(prayerSummaryTv)
         root.addView(prayerDetailTv)
         root.addView(navRow)
         root.addView(applyBtn)
-        root.addView(gpsBtn)
         root.addView(themeBtn)
+        root.addView(timeTintBtn)
+        root.addView(langBtn)
+        root.addView(gpsBtn)
         root.addView(cityBtn)
         root.addView(autoBtn)
         root.addView(standByPreviewBtn)
@@ -235,7 +245,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         render()
 
-        // Automatically try to detect location on launch if permission is already granted
         if (hasLocationPermission() && QuoteData.isAutoLocationEnabled(this)) {
             fetchDeviceLocation(silent = true)
         }
@@ -252,16 +261,14 @@ class MainActivity : AppCompatActivity() {
             fetchDeviceLocation(silent = false)
         } else {
             locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                    Manifest.permission.ACCESS_FINE_LOCATION
-                )
+                arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
             )
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun fetchDeviceLocation(silent: Boolean = false) {
+        val isEn = QuoteData.isEnglish(this)
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
         var best: Location? = null
@@ -269,9 +276,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 if (lm.isProviderEnabled(p)) {
                     val loc = lm.getLastKnownLocation(p)
-                    if (loc != null && (best == null || loc.time > best.time)) {
-                        best = loc
-                    }
+                    if (loc != null && (best == null || loc.time > best.time)) best = loc
                 }
             } catch (_: Exception) {
             }
@@ -282,16 +287,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Request a single fresh location update if no cached location exists
         var handled = false
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 if (handled) return
                 handled = true
-                try {
-                    lm.removeUpdates(this)
-                } catch (_: Exception) {
-                }
+                try { lm.removeUpdates(this) } catch (_: Exception) {}
                 resolveCityAndSave(location, silent)
             }
         }
@@ -308,9 +309,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (!requested && !silent) {
-            Toast.makeText(this, "Aktifkan GPS/Lokasi di pengaturan HP dulu.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (isEn) "Turn on GPS in phone settings first." else "Aktifkan GPS/Lokasi di pengaturan HP dulu.", Toast.LENGTH_SHORT).show()
         } else if (requested && !silent) {
-            Toast.makeText(this, "Mencari lokasi saat ini...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (isEn) "Detecting current location..." else "Mencari lokasi saat ini...", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -320,7 +321,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             var cityName = String.format(Locale.US, "%.2f, %.2f", lat, lng)
             try {
-                val geocoder = Geocoder(this, Locale("id", "ID"))
+                val geocoder = Geocoder(this, Locale.getDefault())
                 @Suppress("DEPRECATION")
                 val list = geocoder.getFromLocation(lat, lng, 1)
                 val addr = list?.firstOrNull()
@@ -328,54 +329,80 @@ class MainActivity : AppCompatActivity() {
                     cityName = addr.subAdminArea ?: addr.locality ?: addr.adminArea ?: cityName
                 }
             } catch (_: Exception) {
-                // Keep coordinate fallback when offline without geocoder cache
             }
-
             QuoteData.saveAutoLocation(this, lat, lng, cityName)
             runOnUiThread {
                 render()
                 if (!silent) {
-                    Toast.makeText(this, "Lokasi otomatis: $cityName", Toast.LENGTH_SHORT).show()
+                    val isEn = QuoteData.isEnglish(this)
+                    Toast.makeText(this, if (isEn) "Auto location: $cityName" else "Lokasi otomatis: $cityName", Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()
     }
 
     private fun updatePrayerSummary() {
+        val isEn = QuoteData.isEnglish(this)
         val city = QuoteData.getActiveCity(this)
-        val info = PrayerTimeHelper.getNextPrayer(city)
-        val modeTag = if (city.key == "auto") "GPS" else "Manual"
-        prayerSummaryTv.text = "${city.name} ($modeTag • ${city.tzLabel}) • Menuju ${info.name} ${info.time} (-${info.countdownText})"
-        prayerDetailTv.text = "Subuh ${city.subuh}  |  Dzuhur ${city.dzuhur}  |  Ashar ${city.ashar}  |  Maghrib ${city.maghrib}  |  Isya ${city.isya}"
+        val info = PrayerTimeHelper.getNextPrayer(city, isEn)
+        val modeTag = if (city.key == "auto") "GPS" else if (isEn) "Manual" else "Manual"
+        val untilWord = if (isEn) "Until" else "Menuju"
+        prayerSummaryTv.text = "${city.name} ($modeTag • ${city.tzLabel}) • $untilWord ${info.name} ${info.time} (-${info.countdownText})"
+        prayerDetailTv.text = PrayerTimeHelper.prayerRowString(city, isEn)
     }
 
     private fun render() {
+        val isEn = QuoteData.isEnglish(this)
         val q = QuoteData.quotes[QuoteData.getQuoteIndex(this)]
         val t = QuoteData.themes[QuoteData.getThemeIndex(this)]
         val c = QuoteData.getActiveCity(this)
+        val useTint = QuoteData.isTimeTintEnabled(this)
         val autoOn = QuoteData.isAutoEnabled(this)
+        val palette = QuoteData.getTimePalette(c.tzId)
 
-        previewCard.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(t.topColor, t.midColor, t.bottomColor)
-        ).apply {
-            cornerRadius = 40f
-            setStroke(2, t.accentColor)
+        titleTv.text = "Wallpaper Islami v1.2"
+        subtitleTv.text = if (isEn) {
+            "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
+        } else {
+            "Masjid Full HD • Warna Ikut Jam • GPS & Mode Charge"
         }
 
-        badgeTv.text = q.label
-        badgeTv.setTextColor(t.accentColor)
-        arabicTv.text = q.arabic
-        arabicTv.setTextColor(t.textColor)
-        transTv.text = "“${q.translation}”"
-        transTv.setTextColor(t.textColor)
-        sourceTv.text = q.source
-        sourceTv.setTextColor(t.accentColor)
+        // Render preview at lightweight resolution (540x960) so UI stays instant
+        val previewBmp = WallpaperRenderer.renderBitmap(this, q, t, c, isEn, useTint, width = 540, height = 960)
+        previewIv.setImageBitmap(previewBmp)
 
-        themeBtn.text = "Ganti Tema: ${t.name}"
-        gpsBtn.text = if (c.key == "auto") "Perbarui Lokasi GPS (${c.name})" else "Deteksi Lokasi Otomatis (GPS)"
-        cityBtn.text = if (c.key == "auto") "Atau Pilih Kota Manual" else "Ganti Kota Manual: ${c.name}"
-        autoBtn.text = if (autoOn) "Ganti Otomatis (6 Jam): AKTIF" else "Aktifkan Ganti Otomatis (6 Jam)"
+        prevBtn.text = if (isEn) "← Previous" else "← Sebelumnya"
+        nextBtn.text = if (isEn) "Next →" else "Berikutnya →"
+        applyBtn.text = if (isEn) "Set as Full HD Lock Screen Wallpaper" else "Pasang Jadi Wallpaper Full HD"
+        val themeName = if (isEn) t.nameEn else t.nameId
+        themeBtn.text = if (isEn) "Wallpaper: $themeName" else "Wallpaper: $themeName"
+
+        val tintLabel = if (isEn) palette.labelEn else palette.labelId
+        timeTintBtn.text = if (useTint) {
+            if (isEn) "Auto Time Color ($tintLabel): ON" else "Warna Ikut Jam ($tintLabel): AKTIF"
+        } else {
+            if (isEn) "Auto Time Color: OFF" else "Warna Ikut Jam: NONAKTIF"
+        }
+
+        langBtn.text = if (isEn) "Language / Bahasa: English (EN)" else "Bahasa / Language: Indonesia (ID)"
+        gpsBtn.text = if (c.key == "auto") {
+            if (isEn) "Refresh GPS Location (${c.name})" else "Perbarui Lokasi GPS (${c.name})"
+        } else {
+            if (isEn) "Detect Auto Location (GPS)" else "Deteksi Lokasi Otomatis (GPS)"
+        }
+        cityBtn.text = if (c.key == "auto") {
+            if (isEn) "Or Pick City Manually" else "Atau Pilih Kota Manual"
+        } else {
+            if (isEn) "Manual City: ${c.name}" else "Kota Manual: ${c.name}"
+        }
+        autoBtn.text = if (autoOn) {
+            if (isEn) "Auto-Change (6h): ON" else "Ganti Otomatis (6 Jam): AKTIF"
+        } else {
+            if (isEn) "Enable Auto-Change (6h)" else "Aktifkan Ganti Otomatis (6 Jam)"
+        }
+        standByPreviewBtn.text = if (isEn) "Preview Charging Mode (Portrait/Landscape)" else "Pratinjau Mode Charge (Portrait/Lanskap)"
+        openDreamBtn.text = if (isEn) "Set Screen Saver When Charging" else "Atur Screen Saver Saat Di-Charge"
+
         updatePrayerSummary()
     }
 

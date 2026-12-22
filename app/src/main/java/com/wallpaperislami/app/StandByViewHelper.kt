@@ -23,14 +23,23 @@ class StandByViewHelper(private val context: Context) {
     private lateinit var sourceTv: TextView
 
     fun buildRoot(isLandscape: Boolean, onTapExit: (() -> Unit)? = null): View {
+        val city = QuoteData.getActiveCity(context)
         val theme = QuoteData.themes[QuoteData.getThemeIndex(context)]
+        val useTint = QuoteData.isTimeTintEnabled(context)
+        val palette = QuoteData.getTimePalette(city.tzId)
+
+        val topC = if (useTint) palette.topColor else theme.topColor
+        val midC = if (useTint) palette.midColor else theme.midColor
+        val botC = if (useTint) palette.bottomColor else theme.bottomColor
+        val accent = if (useTint) palette.accentColor else theme.accentColor
+
         val root = LinearLayout(context).apply {
             orientation = if (isLandscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(56, 48, 56, 48)
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(theme.topColor, theme.midColor, theme.bottomColor)
+                intArrayOf(topC, midC, botC)
             )
             if (onTapExit != null) {
                 setOnClickListener { onTapExit() }
@@ -49,7 +58,7 @@ class StandByViewHelper(private val context: Context) {
 
         batteryTv = TextView(context).apply {
             textSize = 13f
-            setTextColor(theme.accentColor)
+            setTextColor(accent)
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 16)
         }
@@ -64,7 +73,7 @@ class StandByViewHelper(private val context: Context) {
             setTextColor(theme.textColor)
             alpha = 0.8f
             gravity = Gravity.CENTER
-            setPadding(0, 6, 0, 24)
+            setPadding(0, 6, 0, 28)
         }
 
         leftCol.addView(batteryTv)
@@ -90,7 +99,7 @@ class StandByViewHelper(private val context: Context) {
             background = GradientDrawable().apply {
                 cornerRadius = 36f
                 setColor(0x33000000)
-                setStroke(2, theme.accentColor)
+                setStroke(2, accent)
             }
         }
         nextLabelTv = TextView(context).apply {
@@ -102,7 +111,7 @@ class StandByViewHelper(private val context: Context) {
         countdownTv = TextView(context).apply {
             textSize = 40f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(theme.accentColor)
+            setTextColor(accent)
             gravity = Gravity.CENTER
             setPadding(0, 8, 0, 0)
         }
@@ -126,7 +135,7 @@ class StandByViewHelper(private val context: Context) {
         sourceTv = TextView(context).apply {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(theme.accentColor)
+            setTextColor(accent)
             gravity = Gravity.CENTER
             setPadding(0, 8, 0, 0)
         }
@@ -143,17 +152,22 @@ class StandByViewHelper(private val context: Context) {
     }
 
     fun updateTick() {
+        val isEn = QuoteData.isEnglish(context)
         val city = QuoteData.getActiveCity(context)
         val quote = QuoteData.quotes[QuoteData.getQuoteIndex(context)]
-        val info = PrayerTimeHelper.getNextPrayer(city)
+        val info = PrayerTimeHelper.getNextPrayer(city, isEn)
 
         clockTv.text = info.currentClockText
         dateTv.text = "${city.name} • ${info.dateText}"
-        nextLabelTv.text = "MENUJU ${info.name.uppercase()} (${info.time})"
+        nextLabelTv.text = if (isEn) {
+            "UNTIL ${info.name.uppercase()} (${info.time})"
+        } else {
+            "MENUJU ${info.name.uppercase()} (${info.time})"
+        }
         countdownTv.text = info.countdownText
-        prayerRowTv.text = "Subuh ${city.subuh}  •  Dzuhur ${city.dzuhur}  •  Ashar ${city.ashar}  •  Maghrib ${city.maghrib}  •  Isya ${city.isya}"
-        quoteTv.text = "“${quote.translation}”"
-        sourceTv.text = quote.source
+        prayerRowTv.text = PrayerTimeHelper.prayerRowString(city, isEn)
+        quoteTv.text = "“${if (isEn) quote.translationEn else quote.translationId}”"
+        sourceTv.text = if (isEn) quote.sourceEn else quote.sourceId
 
         val bm = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = bm?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -161,7 +175,11 @@ class StandByViewHelper(private val context: Context) {
         val status = bm?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val pct = if (level >= 0 && scale > 0) (level * 100) / scale else 0
-        batteryTv.text = if (isCharging) "⚡ Mengisi Daya • $pct%" else "Baterai • $pct%"
+        batteryTv.text = if (isCharging) {
+            if (isEn) "⚡ Charging • $pct%" else "⚡ Mengisi Daya • $pct%"
+        } else {
+            if (isEn) "Battery • $pct%" else "Baterai • $pct%"
+        }
     }
 
     fun isLandscape(): Boolean {

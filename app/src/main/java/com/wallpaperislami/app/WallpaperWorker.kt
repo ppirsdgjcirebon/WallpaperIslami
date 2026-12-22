@@ -19,8 +19,10 @@ class WallpaperWorker(
         val quote = QuoteData.quotes[QuoteData.getQuoteIndex(applicationContext)]
         val theme = QuoteData.themes[QuoteData.getThemeIndex(applicationContext)]
         val city = QuoteData.getActiveCity(applicationContext)
+        val isEn = QuoteData.isEnglish(applicationContext)
+        val useTint = QuoteData.isTimeTintEnabled(applicationContext)
 
-        val ok = WallpaperRenderer.applyLockScreenWallpaper(applicationContext, quote, theme, city)
+        val ok = WallpaperRenderer.applyLockScreenWallpaper(applicationContext, quote, theme, city, isEn, useTint)
         return if (ok) Result.success() else Result.retry()
     }
 

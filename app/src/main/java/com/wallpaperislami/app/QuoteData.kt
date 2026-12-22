@@ -2,23 +2,41 @@ package com.wallpaperislami.app
 
 import android.content.Context
 import android.graphics.Color
+import java.util.Calendar
+import java.util.TimeZone
 
 data class QuoteItem(
     val id: String,
-    val label: String,
+    val labelId: String,
+    val labelEn: String,
     val arabic: String,
-    val translation: String,
-    val source: String
+    val translationId: String,
+    val translationEn: String,
+    val sourceId: String,
+    val sourceEn: String
 )
 
 data class WallTheme(
     val id: String,
-    val name: String,
+    val nameId: String,
+    val nameEn: String,
+    val drawableRes: Int?, // null = minimalist gradient
     val topColor: Int,
     val midColor: Int,
     val bottomColor: Int,
     val textColor: Int,
     val accentColor: Int
+)
+
+data class TimePalette(
+    val id: String,
+    val labelId: String,
+    val labelEn: String,
+    val topColor: Int,
+    val midColor: Int,
+    val bottomColor: Int,
+    val accentColor: Int,
+    val scrimAlpha: Int
 )
 
 data class CitySchedule(
@@ -37,68 +55,92 @@ object QuoteData {
     val quotes = listOf(
         QuoteItem(
             id = "q1",
-            label = "AL-QUR'AN",
+            labelId = "AL-QUR'AN",
+            labelEn = "AL-QURAN",
             arabic = "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا",
-            translation = "Karena sesungguhnya sesudah kesulitan itu ada kemudahan, sesungguhnya sesudah kesulitan itu ada kemudahan.",
-            source = "QS. Al-Insyirah [94]: 5-6"
+            translationId = "Karena sesungguhnya sesudah kesulitan itu ada kemudahan, sesungguhnya sesudah kesulitan itu ada kemudahan.",
+            translationEn = "For indeed, with hardship comes ease. Indeed, with hardship comes ease.",
+            sourceId = "QS. Al-Insyirah [94]: 5-6",
+            sourceEn = "Quran 94:5-6 (Al-Inshirah)"
         ),
         QuoteItem(
             id = "q2",
-            label = "AL-QUR'AN",
+            labelId = "AL-QUR'AN",
+            labelEn = "AL-QURAN",
             arabic = "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ اللَّهِ ۗ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
-            translation = "(Yaitu) orang-orang yang beriman dan hati mereka menjadi tenteram dengan mengingat Allah. Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.",
-            source = "QS. Ar-Ra'd [13]: 28"
+            translationId = "(Yaitu) orang-orang yang beriman dan hati mereka menjadi tenteram dengan mengingat Allah. Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.",
+            translationEn = "Those who have believed and whose hearts are assured by the remembrance of Allah. Unquestionably, by the remembrance of Allah hearts are assured.",
+            sourceId = "QS. Ar-Ra'd [13]: 28",
+            sourceEn = "Quran 13:28 (Ar-Ra'd)"
         ),
         QuoteItem(
             id = "q3",
-            label = "AL-QUR'AN",
+            labelId = "AL-QUR'AN",
+            labelEn = "AL-QURAN",
             arabic = "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا",
-            translation = "Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.",
-            source = "QS. Al-Baqarah [2]: 286"
+            translationId = "Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.",
+            translationEn = "Allah does not charge a soul except within its capacity.",
+            sourceId = "QS. Al-Baqarah [2]: 286",
+            sourceEn = "Quran 2:286 (Al-Baqarah)"
         ),
         QuoteItem(
             id = "q4",
-            label = "AL-QUR'AN",
+            labelId = "AL-QUR'AN",
+            labelEn = "AL-QURAN",
             arabic = "يُرِيدُ اللَّهُ بِكُمُ الْيُسْرَ وَلَا يُرِيدُ بِكُمُ الْعُسْرَ",
-            translation = "Allah menghendaki kemudahan bagimu dan tidak menghendaki kesukaran.",
-            source = "QS. Al-Baqarah [2]: 185"
+            translationId = "Allah menghendaki kemudahan bagimu dan tidak menghendaki kesukaran.",
+            translationEn = "Allah intends for you ease and does not intend for you hardship.",
+            sourceId = "QS. Al-Baqarah [2]: 185",
+            sourceEn = "Quran 2:185 (Al-Baqarah)"
         ),
         QuoteItem(
             id = "q5",
-            label = "AL-QUR'AN",
+            labelId = "AL-QUR'AN",
+            labelEn = "AL-QURAN",
             arabic = "وَعَلَى اللَّهِ فَتَوَكَّلُوا إِن كُنتُم مُّؤْمِنِينَ",
-            translation = "Dan hanya kepada Allah hendaknya kamu bertawakal, jika kamu benar-benar orang yang beriman.",
-            source = "QS. Al-Ma'idah [5]: 23"
+            translationId = "Dan hanya kepada Allah hendaknya kamu bertawakal, jika kamu benar-benar orang yang beriman.",
+            translationEn = "And upon Allah rely, if you should be believers.",
+            sourceId = "QS. Al-Ma'idah [5]: 23",
+            sourceEn = "Quran 5:23 (Al-Ma'idah)"
         ),
         QuoteItem(
             id = "h1",
-            label = "HADITS",
+            labelId = "HADITS",
+            labelEn = "HADITH",
             arabic = "يَسِّرُوا وَلَا تُعَسِّرُوا، وَبَشِّرُوا وَلَا تُنَفِّرُوا",
-            translation = "Permudahlah dan jangan mempersulit, berilah kabar gembira dan jangan membuat orang lari (dari agama).",
-            source = "HR. Bukhari & Muslim"
+            translationId = "Permudahlah dan jangan mempersulit, berilah kabar gembira dan jangan membuat orang lari (dari agama).",
+            translationEn = "Make things easy and do not make them difficult; give glad tidings and do not repel people.",
+            sourceId = "HR. Bukhari & Muslim",
+            sourceEn = "Sahih al-Bukhari & Muslim"
         ),
         QuoteItem(
             id = "h2",
-            label = "HADITS",
+            labelId = "HADITS",
+            labelEn = "HADITH",
             arabic = "تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ",
-            translation = "Senyummu di depan saudaramu adalah sedekah.",
-            source = "HR. Tirmidzi"
+            translationId = "Senyummu di depan saudaramu adalah sedekah.",
+            translationEn = "Your smile in the face of your brother is charity.",
+            sourceId = "HR. Tirmidzi",
+            sourceEn = "Jami' at-Tirmidhi"
         ),
         QuoteItem(
             id = "h3",
-            label = "HADITS",
+            labelId = "HADITS",
+            labelEn = "HADITH",
             arabic = "لَيْسَ الْمُؤْمِنُ بِالطَّعَّانِ وَلَا اللَّعَّانِ وَلَا الْفَاحِشِ وَلَا الْبَذِيءِ",
-            translation = "Seorang mukmin bukanlah penutur cela, pelaknat, berkata keji, atau kasar.",
-            source = "HR. Al-Bukhari"
+            translationId = "Seorang mukmin bukanlah penutur cela, pelaknat, berkata keji, atau kasar.",
+            translationEn = "A believer is not a slanderer, nor one who curses, nor obscene, nor vulgar.",
+            sourceId = "HR. Al-Bukhari",
+            sourceEn = "Sahih al-Bukhari"
         )
     )
 
     val themes = listOf(
-        WallTheme("emerald", "Malam Zamrud", Color.parseColor("#071E1A"), Color.parseColor("#0D3B32"), Color.parseColor("#041210"), Color.parseColor("#F1F7F5"), Color.parseColor("#6EE7B7")),
-        WallTheme("dawn", "Fajar Biru", Color.parseColor("#0C1F35"), Color.parseColor("#1D4068"), Color.parseColor("#0A1626"), Color.parseColor("#F0F6FC"), Color.parseColor("#93C5FD")),
-        WallTheme("dusk", "Senja Hangat", Color.parseColor("#271812"), Color.parseColor("#6B3B26"), Color.parseColor("#1D120E"), Color.parseColor("#FDF6F0"), Color.parseColor("#FDBA74")),
-        WallTheme("cream", "Krem Minimalis", Color.parseColor("#F7F3EB"), Color.parseColor("#EBE2D2"), Color.parseColor("#DFD3BE"), Color.parseColor("#1F2924"), Color.parseColor("#2F6F5E")),
-        WallTheme("obsidian", "Hitam Emas", Color.parseColor("#111111"), Color.parseColor("#1D1B16"), Color.parseColor("#070707"), Color.parseColor("#F5F1E6"), Color.parseColor("#D9B56C"))
+        WallTheme("mekkah", "Mekkah (Ka'bah)", "Makkah (Kaaba)", R.drawable.wp_mekkah, Color.parseColor("#0B1A2E"), Color.parseColor("#162F4A"), Color.parseColor("#070F1A"), Color.parseColor("#F8FAFC"), Color.parseColor("#FCD34D")),
+        WallTheme("nabawi", "Masjid Nabawi", "Masjid an-Nabawi", R.drawable.wp_nabawi, Color.parseColor("#112623"), Color.parseColor("#1E3E39"), Color.parseColor("#091614"), Color.parseColor("#F8FAFC"), Color.parseColor("#6EE7B7")),
+        WallTheme("alaqsa", "Masjid Al-Aqsa", "Masjid al-Aqsa", R.drawable.wp_alaqsa, Color.parseColor("#1C2233"), Color.parseColor("#3B3126"), Color.parseColor("#0E131D"), Color.parseColor("#F8FAFC"), Color.parseColor("#FBBF24")),
+        WallTheme("istiqlal", "Masjid Istiqlal", "Istiqlal Mosque", R.drawable.wp_istiqlal, Color.parseColor("#0D1F3A"), Color.parseColor("#1A355B"), Color.parseColor("#081224"), Color.parseColor("#F8FAFC"), Color.parseColor("#93C5FD")),
+        WallTheme("minimal", "Minimalis Gradasi", "Minimalist Gradient", null, Color.parseColor("#071E1A"), Color.parseColor("#0D3B32"), Color.parseColor("#041210"), Color.parseColor("#F1F7F5"), Color.parseColor("#6EE7B7"))
     )
 
     val cities = listOf(
@@ -107,6 +149,53 @@ object QuoteData {
         CitySchedule("makassar", "Makassar", "WITA", "Asia/Makassar", "04:24", "12:03", "15:29", "18:16", "19:31"),
         CitySchedule("jayapura", "Jayapura", "WIT", "Asia/Jayapura", "04:05", "11:38", "15:04", "17:46", "19:01")
     )
+
+    fun getTimePalette(tzId: String): TimePalette {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone(tzId))
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        return when (hour) {
+            in 4..6 -> TimePalette(
+                id = "dawn",
+                labelId = "Fajar",
+                labelEn = "Dawn",
+                topColor = Color.parseColor("#171936"),
+                midColor = Color.parseColor("#2B3A67"),
+                bottomColor = Color.parseColor("#0F172A"),
+                accentColor = Color.parseColor("#C4B5FD"),
+                scrimAlpha = 148
+            )
+            in 7..14 -> TimePalette(
+                id = "day",
+                labelId = "Siang",
+                labelEn = "Day",
+                topColor = Color.parseColor("#0A3230"),
+                midColor = Color.parseColor("#115E59"),
+                bottomColor = Color.parseColor("#06201E"),
+                accentColor = Color.parseColor("#6EE7B7"),
+                scrimAlpha = 132
+            )
+            in 15..17 -> TimePalette(
+                id = "sunset",
+                labelId = "Senja",
+                labelEn = "Sunset",
+                topColor = Color.parseColor("#2D1810"),
+                midColor = Color.parseColor("#6B3B22"),
+                bottomColor = Color.parseColor("#1A0F0A"),
+                accentColor = Color.parseColor("#FDBA74"),
+                scrimAlpha = 148
+            )
+            else -> TimePalette(
+                id = "night",
+                labelId = "Malam",
+                labelEn = "Night",
+                topColor = Color.parseColor("#060D1E"),
+                midColor = Color.parseColor("#0E1D38"),
+                bottomColor = Color.parseColor("#04070E"),
+                accentColor = Color.parseColor("#93C5FD"),
+                scrimAlpha = 165
+            )
+        }
+    }
 
     private const val PREF_NAME = "wallpaper_islami_prefs"
 
@@ -133,6 +222,17 @@ object QuoteData {
             .apply()
     }
 
+    fun isEnglish(context: Context): Boolean = getPrefs(context).getString("lang", "id") == "en"
+    fun toggleLanguage(context: Context) {
+        val next = if (isEnglish(context)) "id" else "en"
+        getPrefs(context).edit().putString("lang", next).apply()
+    }
+
+    fun isTimeTintEnabled(context: Context): Boolean = getPrefs(context).getBoolean("time_tint_enabled", true)
+    fun setTimeTintEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean("time_tint_enabled", enabled).apply()
+    }
+
     fun isAutoLocationEnabled(context: Context): Boolean = getPrefs(context).getBoolean("use_auto_location", true)
 
     fun saveAutoLocation(context: Context, lat: Double, lng: Double, cityName: String) {
@@ -152,7 +252,7 @@ object QuoteData {
         return if (useAuto && hasGps) {
             val lat = prefs.getFloat("gps_lat", -6.87f).toDouble()
             val lng = prefs.getFloat("gps_lng", 109.04f).toDouble()
-            val name = prefs.getString("gps_city_name", "Lokasi GPS") ?: "Lokasi GPS"
+            val name = prefs.getString("gps_city_name", "GPS") ?: "GPS"
             PrayerCalculator.calculateToday(lat, lng, name)
         } else {
             cities[getCityIndex(context)]

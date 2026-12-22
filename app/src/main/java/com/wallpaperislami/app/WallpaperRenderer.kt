@@ -3,9 +3,12 @@ package com.wallpaperislami.app
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -16,147 +19,219 @@ import android.text.TextPaint
 
 object WallpaperRenderer {
 
+    private fun withAlpha(color: Int, alpha: Int): Int {
+        return Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+    }
+
     fun renderBitmap(
+        context: Context,
         quote: QuoteItem,
         theme: WallTheme,
         city: CitySchedule,
+        isEnglish: Boolean,
+        useTimeTint: Boolean,
         width: Int = 1080,
         height: Int = 1920
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        val timePalette = QuoteData.getTimePalette(city.tzId)
 
-        // Background gradient
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, width * 0.25f, height.toFloat(),
-                intArrayOf(theme.topColor, theme.midColor, theme.bottomColor),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP
-            )
+        val accent = if (useTimeTint) timePalette.accentColor else theme.accentColor
+        val topC = if (useTimeTint) timePalette.topColor else theme.topColor
+        val midC = if (useTimeTint) timePalette.midColor else theme.midColor
+        val botC = if (useTimeTint) timePalette.bottomColor else theme.bottomColor
+
+        // 1. Background: Full HD Mosque photo or gradient
+        if (theme.drawableRes != null) {
+            val raw = BitmapFactory.decodeResource(context.resources, theme.drawableRes)
+            if (raw != null) {
+                val srcRatio = raw.width.toFloat() / raw.height.toFloat()
+                val dstRatio = width.toFloat() / height.toFloat()
+                val srcRect = if (srcRatio > dstRatio) {
+                    val cropW = (raw.height * dstRatio).toInt()
+                    val x = (raw.width - cropW) / 2
+                    Rect(x, 0, x + cropW, raw.height)
+                } else {
+                    val cropH = (raw.width / dstRatio).toInt()
+                    val y = (raw.height - cropH) / 2
+                    Rect(0, y, raw.width, y + cropH)
+                }
+                canvas.drawBitmap(raw, srcRect, Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
+                raw.recycle()
+            }
+            // Atmospheric time-of-day gradient scrim so mosque shines AND text stays super readable
+            val scrimAlpha = if (useTimeTint) timePalette.scrimAlpha else 128
+            val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, height.toFloat(),
+                    intArrayOf(
+                        withAlpha(topC, scrimAlpha + 20),
+                        withAlpha(midC, (scrimAlpha - 35).coerceAtLeast(60)),
+                        withAlpha(botC, (scrimAlpha + 55).coerceAtMost(220))
+                    ),
+                    floatArrayOf(0f, 0.45f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrimPaint)
+        } else {
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, width * 0.25f, height.toFloat(),
+                    intArrayOf(topC, midC, botC),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
         }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Subtle outer frame border
+        // Subtle outer border frame
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 3f
-            color = theme.accentColor
-            alpha = 46
+            color = accent
+            alpha = 60
         }
-        canvas.drawRect(56f, 56f, width - 56f, height - 56f, borderPaint)
+        canvas.drawRect(52f, 52f, width - 52f, height - 52f, borderPaint)
 
-        // Reserved upper zone (~30%) for Android system Lock Screen Clock,
-        // separated by a delicate horizontal accent line.
+        // Reserved top ~31% for Android Lock Screen Clock
         val clockZoneBottom = height * 0.31f
         val sepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accentColor
-            alpha = 65
+            color = accent
+            alpha = 85
             strokeWidth = 2f
         }
-        canvas.drawLine(width * 0.22f, clockZoneBottom, width * 0.78f, clockZoneBottom, sepPaint)
+        canvas.drawLine(width * 0.24f, clockZoneBottom, width * 0.76f, clockZoneBottom, sepPaint)
 
-        // Footer zone reserved for prayer times
-        val footerTop = height - 185f
-        val availableHeight = footerTop - (clockZoneBottom + 48f)
+        val labelText = if (isEnglish) quote.labelEn else quote.labelId
+        val transText = if (isEnglish) quote.translationEn else quote.translationId
+        val srcText = if (isEnglish) quote.sourceEn else quote.sourceId
 
-        val textWidth = width - 190
+        val textWidth = width - 200
+        val cardLeft = 72f
+        val cardRight = width - 72f
 
         val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accentColor
-            textSize = 28f
+            color = accent
+            textSize = 27f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val pillW = badgePaint.measureText(quote.label) + 72f
-        val pillH = 56f
+        val pillW = badgePaint.measureText(labelText) + 70f
+        val pillH = 54f
 
         val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            textSize = 64f
+            textSize = 62f
             typeface = Typeface.DEFAULT
         }
         val transPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            textSize = 38f
+            textSize = 37f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
         val srcPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accentColor
-            textSize = 30f
+            color = accent
+            textSize = 29f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
 
         val arLayout = buildLayout(quote.arabic, arabicPaint, textWidth)
-        val trLayout = buildLayout("“${quote.translation}”", transPaint, textWidth)
+        val trLayout = buildLayout("“$transText”", transPaint, textWidth)
 
-        val totalH = pillH + 46f + arLayout.height + 48f + trLayout.height + 64f
-        var y = clockZoneBottom + 48f + ((availableHeight - totalH) / 2f).coerceAtLeast(16f)
+        val innerPadV = 48f
+        val contentH = pillH + 40f + arLayout.height + 46f + trLayout.height + 56f
+        val cardH = contentH + innerPadV * 2f
 
-        // Draw category pill badge
+        val footerTop = height - 185f
+        val availableH = footerTop - (clockZoneBottom + 36f)
+        val cardTop = clockZoneBottom + 36f + ((availableH - cardH) / 2f).coerceAtLeast(16f)
+
+        // Frosted dark translucent panel behind quote when using mosque photo
+        if (theme.drawableRes != null) {
+            val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardH)
+            val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(botC, 148)
+            }
+            val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+                color = withAlpha(accent, 95)
+            }
+            canvas.drawRoundRect(cardRect, 40f, 40f, cardFill)
+            canvas.drawRoundRect(cardRect, 40f, 40f, cardStroke)
+        }
+
+        var y = cardTop + innerPadV
+
+        // Category pill badge
         val pillRect = RectF((width - pillW) / 2f, y, (width + pillW) / 2f, y + pillH)
         val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accentColor
-            alpha = 36
+            color = accent
+            alpha = 40
         }
         val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2f
-            color = theme.accentColor
-            alpha = 110
+            color = accent
+            alpha = 120
         }
-        canvas.drawRoundRect(pillRect, 28f, 28f, pillBg)
-        canvas.drawRoundRect(pillRect, 28f, 28f, pillStroke)
-        canvas.drawText(quote.label, width / 2f, y + 38f, badgePaint)
-        y += pillH + 46f
+        canvas.drawRoundRect(pillRect, 27f, 27f, pillBg)
+        canvas.drawRoundRect(pillRect, 27f, 27f, pillStroke)
+        canvas.drawText(labelText, width / 2f, y + 36f, badgePaint)
+        y += pillH + 40f
 
-        // Draw Arabic text
+        // Arabic
         canvas.save()
         canvas.translate((width - textWidth) / 2f, y)
         arLayout.draw(canvas)
         canvas.restore()
-        y += arLayout.height + 24f
+        y += arLayout.height + 22f
 
-        // Accent divider between Arabic and Translation
+        // Divider
         val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accentColor
-            alpha = 175
+            color = accent
+            alpha = 185
             strokeWidth = 3f
         }
         canvas.drawLine(width / 2f - 105f, y, width / 2f - 18f, y, divPaint)
         canvas.drawLine(width / 2f + 18f, y, width / 2f + 105f, y, divPaint)
         canvas.drawCircle(width / 2f, y, 5.5f, divPaint)
-        y += 30f
+        y += 28f
 
-        // Draw Translation
+        // Translation
         canvas.save()
         canvas.translate((width - textWidth) / 2f, y)
         trLayout.draw(canvas)
         canvas.restore()
-        y += trLayout.height + 42f
+        y += trLayout.height + 38f
 
-        // Draw Source
-        canvas.drawText(quote.source, width / 2f, y, srcPaint)
+        // Source
+        canvas.drawText(srcText, width / 2f, y, srcPaint)
 
-        // Footer Prayer Times (cleanly separated at bottom)
+        // Footer Prayer Times
         val footerCityPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accentColor
-            alpha = 220
+            color = accent
+            alpha = 230
             textSize = 24f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            alpha = 205
+            alpha = 225
             textSize = 25f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("${city.name} (${city.tzLabel})", width / 2f, height - 138f, footerCityPaint)
-        val prayerLine = "Subuh ${city.subuh}  •  Dzuhur ${city.dzuhur}  •  Ashar ${city.ashar}  •  Maghrib ${city.maghrib}  •  Isya ${city.isya}"
-        canvas.drawText(prayerLine, width / 2f, height - 98f, footerPaint)
+        val timeLabel = if (useTimeTint) {
+            " • ${if (isEnglish) timePalette.labelEn else timePalette.labelId}"
+        } else ""
+        canvas.drawText("${city.name} (${city.tzLabel})$timeLabel", width / 2f, height - 138f, footerCityPaint)
+        canvas.drawText(PrayerTimeHelper.prayerRowString(city, isEnglish), width / 2f, height - 98f, footerPaint)
 
         return bitmap
     }
@@ -168,10 +243,17 @@ object WallpaperRenderer {
             .build()
     }
 
-    fun applyLockScreenWallpaper(context: Context, quote: QuoteItem, theme: WallTheme, city: CitySchedule): Boolean {
+    fun applyLockScreenWallpaper(
+        context: Context,
+        quote: QuoteItem,
+        theme: WallTheme,
+        city: CitySchedule,
+        isEnglish: Boolean,
+        useTimeTint: Boolean
+    ): Boolean {
         return try {
             val wm = WallpaperManager.getInstance(context)
-            val bmp = renderBitmap(quote, theme, city)
+            val bmp = renderBitmap(context, quote, theme, city, isEnglish, useTimeTint)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 wm.setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK)
             } else {
