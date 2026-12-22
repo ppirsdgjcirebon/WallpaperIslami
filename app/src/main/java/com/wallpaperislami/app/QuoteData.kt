@@ -268,4 +268,5 @@ object QuoteData {
     fun setAutoChargeEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean("auto_charge_enabled", enabled).apply()
     }
+
 }

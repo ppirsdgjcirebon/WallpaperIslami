@@ -17,13 +17,21 @@ class IslamicDreamService : DreamService() {
         }
     }
 
+    private fun resolveIsLandscape(w: Int = 0, h: Int = 0): Boolean {
+        return if (w > 0 && h > 0) {
+            w > h
+        } else {
+            val dm = resources.displayMetrics
+            dm.widthPixels > dm.heightPixels
+        }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
         helper = StandByViewHelper(this)
-        val dm = resources.displayMetrics
-        currentIsLandscape = dm.widthPixels > dm.heightPixels
+        currentIsLandscape = resolveIsLandscape()
         mountView(currentIsLandscape)
     }
 
@@ -31,13 +39,9 @@ class IslamicDreamService : DreamService() {
         currentIsLandscape = isLand
         val view = helper.buildRoot(isLand)
         view.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
-            val w = right - left
-            val h = bottom - top
-            if (w > 0 && h > 0) {
-                val realLand = w > h
-                if (realLand != currentIsLandscape) {
-                    v.post { mountView(realLand) }
-                }
+            val realLand = resolveIsLandscape(right - left, bottom - top)
+            if (realLand != currentIsLandscape) {
+                v.post { mountView(realLand) }
             }
         }
         setContentView(view)
@@ -45,8 +49,7 @@ class IslamicDreamService : DreamService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val dm = resources.displayMetrics
-        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE || dm.widthPixels > dm.heightPixels
+        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE || resolveIsLandscape()
         if (isLand != currentIsLandscape) {
             mountView(isLand)
         }

@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 
@@ -14,7 +13,6 @@ class StandByActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var helper: StandByViewHelper
     private var currentIsLandscape = false
-    private var layoutWatcher: View? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -36,8 +34,10 @@ class StandByActivity : AppCompatActivity() {
         )
 
         val forceLand = intent.getBooleanExtra("force_landscape", false)
-        if (forceLand) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        requestedOrientation = if (forceLand) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         }
 
         helper = StandByViewHelper(this)
@@ -51,36 +51,39 @@ class StandByActivity : AppCompatActivity() {
         val view = helper.buildRoot(
             isLandscape = isLand,
             onTapRotate = {
-                val target = if (currentIsLandscape) {
-                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                } else {
+                val nextLand = !currentIsLandscape
+                requestedOrientation = if (nextLand) {
                     ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                 }
-                requestedOrientation = target
-                rebuildUi(!currentIsLandscape)
+                rebuildUi(nextLand)
             },
             onTapExit = { finish() }
         )
         view.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
-            val w = right - left
-            val h = bottom - top
-            if (w > 0 && h > 0) {
-                val realLand = w > h
-                if (realLand != currentIsLandscape) {
-                    v.post { rebuildUi(realLand) }
+            if (!intent.getBooleanExtra("force_landscape", false)) {
+                val w = right - left
+                val h = bottom - top
+                if (w > 0 && h > 0) {
+                    val realLand = w > h
+                    if (realLand != currentIsLandscape) {
+                        v.post { rebuildUi(realLand) }
+                    }
                 }
             }
         }
-        layoutWatcher = view
         setContentView(view)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val dm = resources.displayMetrics
-        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE || dm.widthPixels > dm.heightPixels
-        if (isLand != currentIsLandscape) {
-            rebuildUi(isLand)
+        if (!intent.getBooleanExtra("force_landscape", false)) {
+            val dm = resources.displayMetrics
+            val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE || dm.widthPixels > dm.heightPixels
+            if (isLand != currentIsLandscape) {
+                rebuildUi(isLand)
+            }
         }
     }
 

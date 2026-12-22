@@ -534,7 +534,7 @@ class MainActivity : AppCompatActivity() {
         val autoOn = QuoteData.isAutoEnabled(this)
         val palette = QuoteData.getTimePalette(c.tzId)
 
-        titleTv.text = "Wallpaper Islami v1.6"
+        titleTv.text = "Wallpaper Islami v1.9"
         subtitleTv.text = if (isEn) {
             "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
         } else {
@@ -542,7 +542,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Render preview at lightweight resolution (540x960) so UI stays instant
-        val previewBmp = WallpaperRenderer.renderBitmap(this, q, t, c, isEn, useTint, width = 540, height = 960)
+        val dm = resources.displayMetrics
+        val isLand = dm.widthPixels > dm.heightPixels
+        val previewBmp = WallpaperRenderer.renderBitmap(
+            this, q, t, c, isEn, useTint,
+            width = if (isLand) 960 else 540,
+            height = if (isLand) 540 else 960
+        )
         previewIv.setImageBitmap(previewBmp)
 
         prevBtn.text = if (isEn) "← Previous" else "← Sebelumnya"
