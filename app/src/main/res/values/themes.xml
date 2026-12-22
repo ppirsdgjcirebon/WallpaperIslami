@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.WallpaperIslami" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#10B981</item>
+        <item name="android:windowBackground">#0B1114</item>
+        <item name="android:statusBarColor">#0B1114</item>
+        <item name="android:navigationBarColor">#0B1114</item>
+    </style>
+
+    <style name="Theme.WallpaperIslami.FullScreen" parent="Theme.WallpaperIslami">
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>
