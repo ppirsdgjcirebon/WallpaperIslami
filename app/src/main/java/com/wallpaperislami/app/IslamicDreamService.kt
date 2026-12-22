@@ -1,5 +1,6 @@
 package com.wallpaperislami.app
 
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
@@ -7,6 +8,8 @@ import android.service.dreams.DreamService
 class IslamicDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var helper: StandByViewHelper
+    private var currentIsLandscape = false
+
     private val ticker = object : Runnable {
         override fun run() {
             helper.updateTick()
@@ -19,7 +22,17 @@ class IslamicDreamService : DreamService() {
         isInteractive = false
         isFullscreen = true
         helper = StandByViewHelper(this)
-        setContentView(helper.buildRoot(helper.isLandscape()))
+        currentIsLandscape = helper.isLandscape()
+        setContentView(helper.buildRoot(currentIsLandscape))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isLand != currentIsLandscape) {
+            currentIsLandscape = isLand
+            setContentView(helper.buildRoot(currentIsLandscape))
+        }
     }
 
     override fun onDreamingStarted() {

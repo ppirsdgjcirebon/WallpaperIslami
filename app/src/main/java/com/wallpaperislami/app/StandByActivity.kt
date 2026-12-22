@@ -1,15 +1,18 @@
 package com.wallpaperislami.app
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 class StandByActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var helper: StandByViewHelper
+    private var currentIsLandscape = false
+
     private val ticker = object : Runnable {
         override fun run() {
             helper.updateTick()
@@ -21,8 +24,35 @@ class StandByActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         helper = StandByViewHelper(this)
-        setContentView(helper.buildRoot(helper.isLandscape()) { finish() })
-        Toast.makeText(this, "Ketuk layar untuk kembali • Putar HP untuk lanskap", Toast.LENGTH_SHORT).show()
+        currentIsLandscape = helper.isLandscape()
+        rebuildUi(currentIsLandscape)
+    }
+
+    private fun rebuildUi(isLand: Boolean) {
+        currentIsLandscape = isLand
+        setContentView(
+            helper.buildRoot(
+                isLandscape = isLand,
+                onTapRotate = {
+                    val target = if (currentIsLandscape) {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    }
+                    requestedOrientation = target
+                    rebuildUi(!currentIsLandscape)
+                },
+                onTapExit = { finish() }
+            )
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isLand != currentIsLandscape) {
+            rebuildUi(isLand)
+        }
     }
 
     override fun onResume() {

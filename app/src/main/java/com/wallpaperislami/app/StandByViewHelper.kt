@@ -4,11 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -22,61 +25,172 @@ class StandByViewHelper(private val context: Context) {
     private lateinit var quoteTv: TextView
     private lateinit var sourceTv: TextView
 
-    fun buildRoot(isLandscape: Boolean, onTapExit: (() -> Unit)? = null): View {
+    private fun withAlpha(color: Int, alpha: Int): Int {
+        return Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    fun buildRoot(
+        isLandscape: Boolean,
+        onTapRotate: (() -> Unit)? = null,
+        onTapExit: (() -> Unit)? = null
+    ): View {
         val city = QuoteData.getActiveCity(context)
         val theme = QuoteData.themes[QuoteData.getThemeIndex(context)]
         val useTint = QuoteData.isTimeTintEnabled(context)
         val palette = QuoteData.getTimePalette(city.tzId)
+        val isEn = QuoteData.isEnglish(context)
 
         val topC = if (useTint) palette.topColor else theme.topColor
         val midC = if (useTint) palette.midColor else theme.midColor
         val botC = if (useTint) palette.bottomColor else theme.bottomColor
         val accent = if (useTint) palette.accentColor else theme.accentColor
 
-        val root = LinearLayout(context).apply {
-            orientation = if (isLandscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(56, 48, 56, 48)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(topC, midC, botC)
+        val frame = FrameLayout(context)
+
+        // 1. Background image matching user's chosen wallpaper (Mekkah, Nabawi, Al-Aqsa, Istiqlal)
+        if (theme.drawableRes != null) {
+            val bgIv = ImageView(context).apply {
+                setImageResource(theme.drawableRes)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+            frame.addView(bgIv)
+
+            val scrim = View(context).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        withAlpha(topC, 175),
+                        withAlpha(midC, 145),
+                        withAlpha(botC, 215)
+                    )
+                )
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+            frame.addView(scrim)
+        } else {
+            val grad = View(context).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(topC, midC, botC)
+                )
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+            frame.addView(grad)
+        }
+
+        // 2. Main Foreground Content
+        val outer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
-            if (onTapExit != null) {
+            setPadding(44, 36, 44, 36)
+        }
+
+        // Top bar: Battery status + optional Rotate button
+        val topBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        batteryTv = TextView(context).apply {
+            textSize = 13f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(accent)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        topBar.addView(batteryTv)
+
+        if (onTapRotate != null) {
+            val rotBtn = TextView(context).apply {
+                text = if (isLandscape) (if (isEn) "↻ Portrait" else "↻ Tegak") else (if (isEn) "↻ Landscape" else "↻ Lanskap")
+                textSize = 12f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setPadding(24, 12, 24, 12)
+                background = GradientDrawable().apply {
+                    cornerRadius = 28f
+                    setColor(0x55000000)
+                    setStroke(2, withAlpha(accent, 170))
+                }
+                setOnClickListener { onTapRotate() }
+            }
+            topBar.addView(rotBtn)
+        }
+
+        if (onTapExit != null) {
+            val closeBtn = TextView(context).apply {
+                text = if (isEn) "✕ Close" else "✕ Tutup"
+                textSize = 12f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setPadding(24, 12, 24, 12)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = 12 }
+                background = GradientDrawable().apply {
+                    cornerRadius = 28f
+                    setColor(0x55000000)
+                    setStroke(2, 0x66FFFFFF)
+                }
                 setOnClickListener { onTapExit() }
             }
+            topBar.addView(closeBtn)
+        }
+        outer.addView(topBar)
+
+        // Center Adaptive Layout (Portrait = Vertical Stack, Landscape = 2 Columns)
+        val content = LinearLayout(context).apply {
+            orientation = if (isLandscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
         }
 
         val leftCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutParams = if (isLandscape) {
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.08f)
             } else {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             }
         }
 
-        batteryTv = TextView(context).apply {
-            textSize = 13f
-            setTextColor(accent)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 16)
-        }
+        // HUGE Live Clock with seconds (HH:mm:ss)
         clockTv = TextView(context).apply {
-            textSize = if (isLandscape) 68f else 76f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(theme.textColor)
+            textSize = if (isLandscape) 58f else 56f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
+            setShadowLayer(12f, 0f, 3f, 0xAA000000.toInt())
         }
         dateTv = TextView(context).apply {
-            textSize = 14f
-            setTextColor(theme.textColor)
-            alpha = 0.8f
+            textSize = if (isLandscape) 13.5f else 14f
+            setTextColor(Color.WHITE)
+            alpha = 0.9f
             gravity = Gravity.CENTER
-            setPadding(0, 6, 0, 28)
+            setPadding(0, 8, 0, if (isLandscape) 0 else 28)
         }
-
-        leftCol.addView(batteryTv)
         leftCol.addView(clockTv)
         leftCol.addView(dateTv)
 
@@ -85,7 +199,7 @@ class StandByViewHelper(private val context: Context) {
             gravity = Gravity.CENTER
             layoutParams = if (isLandscape) {
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginStart = 40
+                    marginStart = 32
                 }
             } else {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -95,21 +209,21 @@ class StandByViewHelper(private val context: Context) {
         val cdBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(40, 28, 40, 28)
+            setPadding(36, 26, 36, 26)
             background = GradientDrawable().apply {
                 cornerRadius = 36f
-                setColor(0x33000000)
-                setStroke(2, accent)
+                setColor(withAlpha(botC, 170))
+                setStroke(3, accent)
             }
         }
         nextLabelTv = TextView(context).apply {
-            textSize = 13f
-            setTextColor(theme.textColor)
-            alpha = 0.85f
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
         countdownTv = TextView(context).apply {
-            textSize = 40f
+            textSize = if (isLandscape) 36f else 40f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             setTextColor(accent)
             gravity = Gravity.CENTER
@@ -119,25 +233,26 @@ class StandByViewHelper(private val context: Context) {
         cdBox.addView(countdownTv)
 
         prayerRowTv = TextView(context).apply {
-            textSize = 12f
-            setTextColor(theme.textColor)
-            alpha = 0.82f
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            alpha = 0.9f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 24)
+            setPadding(0, 20, 0, 18)
         }
 
         quoteTv = TextView(context).apply {
-            textSize = 13f
-            setTextColor(theme.textColor)
+            textSize = 12.5f
+            setTextColor(Color.WHITE)
             alpha = 0.92f
             gravity = Gravity.CENTER
         }
         sourceTv = TextView(context).apply {
-            textSize = 12f
+            textSize = 11.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(accent)
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 0)
+            setPadding(0, 6, 0, 0)
         }
 
         rightCol.addView(cdBox)
@@ -145,10 +260,13 @@ class StandByViewHelper(private val context: Context) {
         rightCol.addView(quoteTv)
         rightCol.addView(sourceTv)
 
-        root.addView(leftCol)
-        root.addView(rightCol)
+        content.addView(leftCol)
+        content.addView(rightCol)
+        outer.addView(content)
+        frame.addView(outer)
+
         updateTick()
-        return root
+        return frame
     }
 
     fun updateTick() {
@@ -157,10 +275,10 @@ class StandByViewHelper(private val context: Context) {
         val quote = QuoteData.quotes[QuoteData.getQuoteIndex(context)]
         val info = PrayerTimeHelper.getNextPrayer(city, isEn)
 
-        clockTv.text = info.currentClockText
+        clockTv.text = info.currentClockFullText
         dateTv.text = "${city.name} • ${info.dateText}"
         nextLabelTv.text = if (isEn) {
-            "UNTIL ${info.name.uppercase()} (${info.time})"
+            "COUNTDOWN TO ${info.name.uppercase()} (${info.time})"
         } else {
             "MENUJU ${info.name.uppercase()} (${info.time})"
         }

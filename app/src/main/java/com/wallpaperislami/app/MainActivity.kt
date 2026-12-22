@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gpsBtn: Button
     private lateinit var cityBtn: Button
     private lateinit var autoBtn: Button
+    private lateinit var autoChargeBtn: Button
     private lateinit var standByPreviewBtn: Button
     private lateinit var openDreamBtn: Button
 
@@ -204,6 +205,24 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        autoChargeBtn = Button(this).apply {
+            setOnClickListener {
+                val isEn = QuoteData.isEnglish(this@MainActivity)
+                val cur = QuoteData.isAutoChargeEnabled(this@MainActivity)
+                QuoteData.setAutoChargeEnabled(this@MainActivity, !cur)
+                Toast.makeText(
+                    this@MainActivity,
+                    if (!cur) {
+                        if (isEn) "Auto charging alert enabled!" else "Notifikasi otomatis Mode Charge aktif!"
+                    } else {
+                        if (isEn) "Auto charging alert turned off." else "Notifikasi otomatis Mode Charge dimatikan."
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
+                render()
+            }
+        }
+
         standByPreviewBtn = Button(this).apply {
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, StandByActivity::class.java))
@@ -238,6 +257,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(gpsBtn)
         root.addView(cityBtn)
         root.addView(autoBtn)
+        root.addView(autoChargeBtn)
         root.addView(standByPreviewBtn)
         root.addView(openDreamBtn)
 
@@ -360,7 +380,7 @@ class MainActivity : AppCompatActivity() {
         val autoOn = QuoteData.isAutoEnabled(this)
         val palette = QuoteData.getTimePalette(c.tzId)
 
-        titleTv.text = "Wallpaper Islami v1.2"
+        titleTv.text = "Wallpaper Islami v1.3"
         subtitleTv.text = if (isEn) {
             "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
         } else {
@@ -400,7 +420,13 @@ class MainActivity : AppCompatActivity() {
         } else {
             if (isEn) "Enable Auto-Change (6h)" else "Aktifkan Ganti Otomatis (6 Jam)"
         }
-        standByPreviewBtn.text = if (isEn) "Preview Charging Mode (Portrait/Landscape)" else "Pratinjau Mode Charge (Portrait/Lanskap)"
+        val autoChargeOn = QuoteData.isAutoChargeEnabled(this)
+        autoChargeBtn.text = if (autoChargeOn) {
+            if (isEn) "Auto Charging Mode: ON" else "Otomatis Saat Dicas: AKTIF"
+        } else {
+            if (isEn) "Auto Charging Mode: OFF" else "Otomatis Saat Dicas: NONAKTIF"
+        }
+        standByPreviewBtn.text = if (isEn) "Open Charging Mode (Big Clock & Countdown)" else "Buka Mode Charge (Jam Besar & Detik)"
         openDreamBtn.text = if (isEn) "Set Screen Saver When Charging" else "Atur Screen Saver Saat Di-Charge"
 
         updatePrayerSummary()

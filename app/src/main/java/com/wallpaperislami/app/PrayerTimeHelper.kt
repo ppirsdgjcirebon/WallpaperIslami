@@ -9,6 +9,7 @@ data class NextPrayerInfo(
     val time: String,
     val countdownText: String,
     val currentClockText: String,
+    val currentClockFullText: String,
     val dateText: String
 )
 
@@ -42,9 +43,10 @@ object PrayerTimeHelper {
     fun getNextPrayer(city: CitySchedule, isEnglish: Boolean = false): NextPrayerInfo {
         val tz = TimeZone.getTimeZone(city.tzId)
         val cal = Calendar.getInstance(tz)
-        val nowSec = cal.get(Calendar.HOUR_OF_DAY) * 3600 +
-            cal.get(Calendar.MINUTE) * 60 +
-            cal.get(Calendar.SECOND)
+        val nowHour = cal.get(Calendar.HOUR_OF_DAY)
+        val nowMin = cal.get(Calendar.MINUTE)
+        val nowSecPart = cal.get(Calendar.SECOND)
+        val nowSec = nowHour * 3600 + nowMin * 60 + nowSecPart
 
         val list = if (isEnglish) {
             listOf(
@@ -81,12 +83,8 @@ object PrayerTimeHelper {
         val ss = diff % 60
         val countdown = String.format(Locale.US, "%02d:%02d:%02d", hh, mm, ss)
 
-        val clock = String.format(
-            Locale.US,
-            "%02d:%02d",
-            cal.get(Calendar.HOUR_OF_DAY),
-            cal.get(Calendar.MINUTE)
-        )
+        val clock = String.format(Locale.US, "%02d:%02d", nowHour, nowMin)
+        val clockFull = String.format(Locale.US, "%02d:%02d:%02d", nowHour, nowMin, nowSecPart)
         val dayName = (if (isEnglish) daysEn else daysId)[cal.get(Calendar.DAY_OF_WEEK) - 1]
         val monthName = (if (isEnglish) monthsEn else monthsId)[cal.get(Calendar.MONTH)]
         val dateStr = "$dayName, ${cal.get(Calendar.DAY_OF_MONTH)} $monthName ${cal.get(Calendar.YEAR)} • ${city.tzLabel}"
@@ -96,6 +94,7 @@ object PrayerTimeHelper {
             time = chosen.second,
             countdownText = countdown,
             currentClockText = clock,
+            currentClockFullText = clockFull,
             dateText = dateStr
         )
     }
