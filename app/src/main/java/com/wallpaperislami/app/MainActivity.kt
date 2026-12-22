@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var autoBtn: Button
     private lateinit var autoChargeBtn: Button
     private lateinit var standByPreviewBtn: Button
+    private lateinit var standByLandBtn: Button
     private lateinit var openDreamBtn: Button
 
     private val locationPermissionLauncher = registerForActivityResult(
@@ -210,6 +211,7 @@ class MainActivity : AppCompatActivity() {
                 val isEn = QuoteData.isEnglish(this@MainActivity)
                 val cur = QuoteData.isAutoChargeEnabled(this@MainActivity)
                 QuoteData.setAutoChargeEnabled(this@MainActivity, !cur)
+                if (!cur) ChargingMonitorService.start(this@MainActivity) else ChargingMonitorService.stop(this@MainActivity)
                 Toast.makeText(
                     this@MainActivity,
                     if (!cur) {
@@ -226,6 +228,15 @@ class MainActivity : AppCompatActivity() {
         standByPreviewBtn = Button(this).apply {
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, StandByActivity::class.java))
+            }
+        }
+
+        standByLandBtn = Button(this).apply {
+            setOnClickListener {
+                val i = Intent(this@MainActivity, StandByActivity::class.java).apply {
+                    putExtra("force_landscape", true)
+                }
+                startActivity(i)
             }
         }
 
@@ -259,12 +270,16 @@ class MainActivity : AppCompatActivity() {
         root.addView(autoBtn)
         root.addView(autoChargeBtn)
         root.addView(standByPreviewBtn)
+        root.addView(standByLandBtn)
         root.addView(openDreamBtn)
 
         scroll.addView(root)
         setContentView(scroll)
         render()
 
+        if (QuoteData.isAutoChargeEnabled(this)) {
+            ChargingMonitorService.start(this)
+        }
         if (hasLocationPermission() && QuoteData.isAutoLocationEnabled(this)) {
             fetchDeviceLocation(silent = true)
         }
@@ -380,7 +395,7 @@ class MainActivity : AppCompatActivity() {
         val autoOn = QuoteData.isAutoEnabled(this)
         val palette = QuoteData.getTimePalette(c.tzId)
 
-        titleTv.text = "Wallpaper Islami v1.3"
+        titleTv.text = "Wallpaper Islami v1.4"
         subtitleTv.text = if (isEn) {
             "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
         } else {
@@ -426,7 +441,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             if (isEn) "Auto Charging Mode: OFF" else "Otomatis Saat Dicas: NONAKTIF"
         }
-        standByPreviewBtn.text = if (isEn) "Open Charging Mode (Big Clock & Countdown)" else "Buka Mode Charge (Jam Besar & Detik)"
+        standByPreviewBtn.text = if (isEn) "Open Charging Mode (Portrait / Auto)" else "Buka Mode Charge (Otomatis / Tegak)"
+        standByLandBtn.text = if (isEn) "Open Charging Mode (Landscape StandBy)" else "Buka Mode Charge Lanskap (Meja)"
         openDreamBtn.text = if (isEn) "Set Screen Saver When Charging" else "Atur Screen Saver Saat Di-Charge"
 
         updatePrayerSummary()

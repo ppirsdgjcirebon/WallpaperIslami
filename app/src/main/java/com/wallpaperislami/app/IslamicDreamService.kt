@@ -22,16 +22,33 @@ class IslamicDreamService : DreamService() {
         isInteractive = false
         isFullscreen = true
         helper = StandByViewHelper(this)
-        currentIsLandscape = helper.isLandscape()
-        setContentView(helper.buildRoot(currentIsLandscape))
+        val dm = resources.displayMetrics
+        currentIsLandscape = dm.widthPixels > dm.heightPixels
+        mountView(currentIsLandscape)
+    }
+
+    private fun mountView(isLand: Boolean) {
+        currentIsLandscape = isLand
+        val view = helper.buildRoot(isLand)
+        view.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+            val w = right - left
+            val h = bottom - top
+            if (w > 0 && h > 0) {
+                val realLand = w > h
+                if (realLand != currentIsLandscape) {
+                    v.post { mountView(realLand) }
+                }
+            }
+        }
+        setContentView(view)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val dm = resources.displayMetrics
+        val isLand = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE || dm.widthPixels > dm.heightPixels
         if (isLand != currentIsLandscape) {
-            currentIsLandscape = isLand
-            setContentView(helper.buildRoot(currentIsLandscape))
+            mountView(isLand)
         }
     }
 

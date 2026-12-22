@@ -13,55 +13,51 @@ class ChargingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_POWER_CONNECTED) return
         if (!QuoteData.isAutoChargeEnabled(context)) return
+        triggerChargingScreen(context)
+    }
 
-        val standByIntent = Intent(context, StandByActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            1001,
-            standByIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        // Post an instant tap-to-open notification (works on all Android 10-15 devices including Samsung/Xiaomi)
-        val channelId = "charging_mode_channel"
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(
-                channelId,
-                "Mode Charge Islami",
-                NotificationManager.IMPORTANCE_HIGH
+    companion object {
+        fun triggerChargingScreen(context: Context) {
+            val standByIntent = Intent(context, StandByActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                1001,
+                standByIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            nm.createNotificationChannel(ch)
-        }
 
-        val isEn = QuoteData.isEnglish(context)
-        val city = QuoteData.getActiveCity(context)
-        val info = PrayerTimeHelper.getNextPrayer(city, isEn)
-        val notif = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(if (isEn) "⚡ Charging Mode Ready" else "⚡ Mode Charge Siap")
-            .setContentText(
-                if (isEn) "Until ${info.name} (${info.time}) • Tap to open StandBy Clock"
-                else "Menuju ${info.name} (${info.time}) • Ketuk untuk buka Jam Charge"
-            )
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setFullScreenIntent(pendingIntent, true)
-            .build()
+            val channelId = "charging_mode_channel"
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(
+                    channelId,
+                    "Mode Charge Islami",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+                nm.createNotificationChannel(ch)
+            }
 
-        try {
-            nm.notify(1001, notif)
-        } catch (_: Exception) {
-        }
+            val isEn = QuoteData.isEnglish(context)
+            val city = QuoteData.getActiveCity(context)
+            val info = PrayerTimeHelper.getNextPrayer(city, isEn)
+            val notif = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(if (isEn) "⚡ Charging Mode Ready" else "⚡ Mode Charge Siap")
+                .setContentText(
+                    if (isEn) "${info.currentClockText} • Until ${info.name} (${info.time}) • Tap to open"
+                    else "${info.currentClockText} • Menuju ${info.name} (${info.time}) • Ketuk untuk buka"
+                )
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .setFullScreenIntent(pendingIntent, true)
+                .build()
 
-        // Also attempt direct launch where allowed by OS
-        try {
-            context.startActivity(standByIntent)
-        } catch (_: Exception) {
+            try { nm.notify(1001, notif) } catch (_: Exception) {}
+            try { context.startActivity(standByIntent) } catch (_: Exception) {}
         }
     }
 }
