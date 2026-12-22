@@ -37,40 +37,53 @@ object WallpaperRenderer {
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Subtle frame border
+        // Subtle outer frame border
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 3f
             color = theme.accentColor
-            alpha = 52
+            alpha = 46
         }
         canvas.drawRect(56f, 56f, width - 56f, height - 56f, borderPaint)
 
+        // Reserved upper zone (~30%) for Android system Lock Screen Clock,
+        // separated by a delicate horizontal accent line.
+        val clockZoneBottom = height * 0.31f
+        val sepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.accentColor
+            alpha = 65
+            strokeWidth = 2f
+        }
+        canvas.drawLine(width * 0.22f, clockZoneBottom, width * 0.78f, clockZoneBottom, sepPaint)
+
+        // Footer zone reserved for prayer times
+        val footerTop = height - 185f
+        val availableHeight = footerTop - (clockZoneBottom + 48f)
+
         val textWidth = width - 190
 
-        // Pill badge
         val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accentColor
-            textSize = 30f
+            textSize = 28f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val pillW = badgePaint.measureText(quote.label) + 72f
-        val pillH = 60f
+        val pillH = 56f
 
         val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            textSize = 68f
+            textSize = 64f
             typeface = Typeface.DEFAULT
         }
         val transPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            textSize = 40f
+            textSize = 38f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
         val srcPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accentColor
-            textSize = 32f
+            textSize = 30f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
@@ -78,14 +91,14 @@ object WallpaperRenderer {
         val arLayout = buildLayout(quote.arabic, arabicPaint, textWidth)
         val trLayout = buildLayout("“${quote.translation}”", transPaint, textWidth)
 
-        val totalH = pillH + 54f + arLayout.height + 52f + trLayout.height + 70f
-        var y = (height - totalH) / 2f + 40f
+        val totalH = pillH + 46f + arLayout.height + 48f + trLayout.height + 64f
+        var y = clockZoneBottom + 48f + ((availableHeight - totalH) / 2f).coerceAtLeast(16f)
 
-        // Draw badge
+        // Draw category pill badge
         val pillRect = RectF((width - pillW) / 2f, y, (width + pillW) / 2f, y + pillH)
         val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accentColor
-            alpha = 38
+            alpha = 36
         }
         val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -93,49 +106,57 @@ object WallpaperRenderer {
             color = theme.accentColor
             alpha = 110
         }
-        canvas.drawRoundRect(pillRect, 30f, 30f, pillBg)
-        canvas.drawRoundRect(pillRect, 30f, 30f, pillStroke)
-        canvas.drawText(quote.label, width / 2f, y + 40f, badgePaint)
-        y += pillH + 54f
+        canvas.drawRoundRect(pillRect, 28f, 28f, pillBg)
+        canvas.drawRoundRect(pillRect, 28f, 28f, pillStroke)
+        canvas.drawText(quote.label, width / 2f, y + 38f, badgePaint)
+        y += pillH + 46f
 
-        // Draw Arabic
+        // Draw Arabic text
         canvas.save()
         canvas.translate((width - textWidth) / 2f, y)
         arLayout.draw(canvas)
         canvas.restore()
-        y += arLayout.height + 26f
+        y += arLayout.height + 24f
 
-        // Accent divider
+        // Accent divider between Arabic and Translation
         val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accentColor
             alpha = 175
             strokeWidth = 3f
         }
-        canvas.drawLine(width / 2f - 110f, y, width / 2f - 20f, y, divPaint)
-        canvas.drawLine(width / 2f + 20f, y, width / 2f + 110f, y, divPaint)
-        canvas.drawCircle(width / 2f, y, 6f, divPaint)
-        y += 32f
+        canvas.drawLine(width / 2f - 105f, y, width / 2f - 18f, y, divPaint)
+        canvas.drawLine(width / 2f + 18f, y, width / 2f + 105f, y, divPaint)
+        canvas.drawCircle(width / 2f, y, 5.5f, divPaint)
+        y += 30f
 
         // Draw Translation
         canvas.save()
         canvas.translate((width - textWidth) / 2f, y)
         trLayout.draw(canvas)
         canvas.restore()
-        y += trLayout.height + 44f
+        y += trLayout.height + 42f
 
-        // Source
+        // Draw Source
         canvas.drawText(quote.source, width / 2f, y, srcPaint)
 
-        // Footer Prayer Times
+        // Footer Prayer Times (cleanly separated at bottom)
+        val footerCityPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.accentColor
+            alpha = 220
+            textSize = 24f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            alpha = 200
+            alpha = 205
             textSize = 25f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val prayerLine = "${city.name} (${city.tzLabel})  •  Subuh ${city.subuh}  |  Dzuhur ${city.dzuhur}  |  Ashar ${city.ashar}  |  Maghrib ${city.maghrib}  |  Isya ${city.isya}"
-        canvas.drawText(prayerLine, width / 2f, height - 118f, footerPaint)
+        canvas.drawText("${city.name} (${city.tzLabel})", width / 2f, height - 138f, footerCityPaint)
+        val prayerLine = "Subuh ${city.subuh}  •  Dzuhur ${city.dzuhur}  •  Ashar ${city.ashar}  •  Maghrib ${city.maghrib}  •  Isya ${city.isya}"
+        canvas.drawText(prayerLine, width / 2f, height - 98f, footerPaint)
 
         return bitmap
     }

@@ -143,7 +143,7 @@ class StandByViewHelper(private val context: Context) {
     }
 
     fun updateTick() {
-        val city = QuoteData.cities[QuoteData.getCityIndex(context)]
+        val city = QuoteData.getActiveCity(context)
         val quote = QuoteData.quotes[QuoteData.getQuoteIndex(context)]
         val info = PrayerTimeHelper.getNextPrayer(city)
 

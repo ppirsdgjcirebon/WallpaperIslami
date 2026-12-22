@@ -127,7 +127,36 @@ object QuoteData {
     fun getCityIndex(context: Context): Int = getPrefs(context).getInt("city_idx", 0) % cities.size
     fun setCityIndex(context: Context, idx: Int) {
         val safe = ((idx % cities.size) + cities.size) % cities.size
-        getPrefs(context).edit().putInt("city_idx", safe).apply()
+        getPrefs(context).edit()
+            .putInt("city_idx", safe)
+            .putBoolean("use_auto_location", false)
+            .apply()
+    }
+
+    fun isAutoLocationEnabled(context: Context): Boolean = getPrefs(context).getBoolean("use_auto_location", true)
+
+    fun saveAutoLocation(context: Context, lat: Double, lng: Double, cityName: String) {
+        getPrefs(context).edit()
+            .putBoolean("use_auto_location", true)
+            .putBoolean("has_gps", true)
+            .putFloat("gps_lat", lat.toFloat())
+            .putFloat("gps_lng", lng.toFloat())
+            .putString("gps_city_name", cityName)
+            .apply()
+    }
+
+    fun getActiveCity(context: Context): CitySchedule {
+        val prefs = getPrefs(context)
+        val useAuto = prefs.getBoolean("use_auto_location", true)
+        val hasGps = prefs.getBoolean("has_gps", false)
+        return if (useAuto && hasGps) {
+            val lat = prefs.getFloat("gps_lat", -6.87f).toDouble()
+            val lng = prefs.getFloat("gps_lng", 109.04f).toDouble()
+            val name = prefs.getString("gps_city_name", "Lokasi GPS") ?: "Lokasi GPS"
+            PrayerCalculator.calculateToday(lat, lng, name)
+        } else {
+            cities[getCityIndex(context)]
+        }
     }
 
     fun isAutoEnabled(context: Context): Boolean = getPrefs(context).getBoolean("auto_enabled", false)
