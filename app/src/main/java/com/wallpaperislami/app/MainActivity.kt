@@ -1,6 +1,8 @@
 package com.wallpaperislami.app
 
 import android.Manifest
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -38,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prayerDetailTv: TextView
     private lateinit var prevBtn: Button
     private lateinit var nextBtn: Button
+    private lateinit var liveWpBtn: Button
     private lateinit var applyBtn: Button
     private lateinit var saveBtn: Button
     private lateinit var saveSettingsBtn: Button
@@ -146,6 +149,31 @@ class MainActivity : AppCompatActivity() {
         }
         navRow.addView(prevBtn)
         navRow.addView(nextBtn)
+
+        liveWpBtn = Button(this).apply {
+            setOnClickListener {
+                val isEn = QuoteData.isEnglish(this@MainActivity)
+                try {
+                    val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(
+                            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            ComponentName(this@MainActivity, IslamicLiveWallpaperService::class.java)
+                        )
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            if (isEn) "Device does not support Live Wallpaper picker." else "Perangkat tidak mendukung pemilih Live Wallpaper.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
 
         applyBtn = Button(this).apply {
             setOnClickListener {
@@ -304,6 +332,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(prayerSummaryTv)
         root.addView(prayerDetailTv)
         root.addView(navRow)
+        root.addView(liveWpBtn)
         root.addView(applyBtn)
         root.addView(saveBtn)
         root.addView(themeBtn)
@@ -534,7 +563,7 @@ class MainActivity : AppCompatActivity() {
         val autoOn = QuoteData.isAutoEnabled(this)
         val palette = QuoteData.getTimePalette(c.tzId)
 
-        titleTv.text = "Wallpaper Islami v1.9"
+        titleTv.text = "Wallpaper Islami v2.0"
         subtitleTv.text = if (isEn) {
             "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
         } else {
@@ -553,7 +582,8 @@ class MainActivity : AppCompatActivity() {
 
         prevBtn.text = if (isEn) "← Previous" else "← Sebelumnya"
         nextBtn.text = if (isEn) "Next →" else "Berikutnya →"
-        applyBtn.text = if (isEn) "Set as Full HD Lock Screen Wallpaper" else "Pasang Jadi Wallpaper Full HD"
+        liveWpBtn.text = if (isEn) "Set Live Wallpaper (Live Clock & Countdown)" else "Pasang Live Wallpaper (Jam & Hitung Mundur Hidup)"
+        applyBtn.text = if (isEn) "Set Static Full HD Lock Screen Wallpaper" else "Pasang Jadi Wallpaper Full HD (Gambar Diam)"
         saveBtn.text = if (isEn) "Save Wallpaper to Gallery" else "Simpan Wallpaper ke Galeri"
         saveSettingsBtn.text = if (isEn) "Save Settings" else "Simpan Pengaturan"
         permHeaderTv.text = if (isEn) "Auto-Charging Permissions (One-Tap Setup)" else "Pintasan Izin Otomatis Saat Dicas"
