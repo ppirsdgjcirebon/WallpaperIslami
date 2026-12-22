@@ -11,6 +11,8 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +39,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prevBtn: Button
     private lateinit var nextBtn: Button
     private lateinit var applyBtn: Button
+    private lateinit var saveBtn: Button
+    private lateinit var saveSettingsBtn: Button
+    private lateinit var permHeaderTv: TextView
+    private lateinit var notifSettingBtn: Button
+    private lateinit var popupPermBtn: Button
+    private lateinit var overlayPermBtn: Button
+    private lateinit var batterySettingBtn: Button
     private lateinit var themeBtn: Button
     private lateinit var timeTintBtn: Button
     private lateinit var langBtn: Button
@@ -158,6 +167,40 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        saveBtn = Button(this).apply {
+            setOnClickListener {
+                val q = QuoteData.quotes[QuoteData.getQuoteIndex(this@MainActivity)]
+                val t = QuoteData.themes[QuoteData.getThemeIndex(this@MainActivity)]
+                val c = QuoteData.getActiveCity(this@MainActivity)
+                val isEn = QuoteData.isEnglish(this@MainActivity)
+                val useTint = QuoteData.isTimeTintEnabled(this@MainActivity)
+                val dm = resources.displayMetrics
+                val isLand = dm.widthPixels > dm.heightPixels
+                val ok = WallpaperRenderer.saveToGallery(this@MainActivity, q, t, c, isEn, useTint, landscape = isLand)
+                Toast.makeText(
+                    this@MainActivity,
+                    if (ok) {
+                        if (isEn) "Saved to Gallery (Pictures/WallpaperIslami)!" else "Berhasil disimpan ke Galeri (Pictures/WallpaperIslami)!"
+                    } else {
+                        if (isEn) "Failed to save image." else "Gagal menyimpan gambar."
+                    },
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        saveSettingsBtn = Button(this).apply {
+            setOnClickListener {
+                val isEn = QuoteData.isEnglish(this@MainActivity)
+                QuoteData.getPrefs(this@MainActivity).edit().commit()
+                Toast.makeText(
+                    this@MainActivity,
+                    if (isEn) "All settings saved!" else "Semua pengaturan berhasil disimpan!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
         themeBtn = Button(this).apply {
             setOnClickListener {
                 QuoteData.setThemeIndex(this@MainActivity, QuoteData.getThemeIndex(this@MainActivity) + 1)
@@ -262,6 +305,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(prayerDetailTv)
         root.addView(navRow)
         root.addView(applyBtn)
+        root.addView(saveBtn)
         root.addView(themeBtn)
         root.addView(timeTintBtn)
         root.addView(langBtn)
@@ -272,6 +316,85 @@ class MainActivity : AppCompatActivity() {
         root.addView(standByPreviewBtn)
         root.addView(standByLandBtn)
         root.addView(openDreamBtn)
+        permHeaderTv = TextView(this).apply {
+            textSize = 13f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(0xFFFCD34D.toInt())
+            setPadding(0, 28, 0, 8)
+        }
+
+        notifSettingBtn = Button(this).apply {
+            setOnClickListener {
+                try {
+                    val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    }
+                    startActivity(i)
+                } catch (_: Exception) {
+                    openAppDetails()
+                }
+            }
+        }
+
+        popupPermBtn = Button(this).apply {
+            setOnClickListener {
+                try {
+                    // Direct shortcut for Xiaomi / Redmi / HyperOS "Other permissions"
+                    val miui = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                        setClassName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                        )
+                        putExtra("extra_pkgname", packageName)
+                    }
+                    startActivity(miui)
+                } catch (_: Exception) {
+                    openAppDetails()
+                }
+            }
+        }
+
+        overlayPermBtn = Button(this).apply {
+            setOnClickListener {
+                try {
+                    val i = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(i)
+                } catch (_: Exception) {
+                    openAppDetails()
+                }
+            }
+        }
+
+        batterySettingBtn = Button(this).apply {
+            setOnClickListener {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:$packageName")
+                        }
+                        startActivity(i)
+                    } else {
+                        openAppDetails()
+                    }
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    } catch (_: Exception) {
+                        openAppDetails()
+                    }
+                }
+            }
+        }
+
+        root.addView(saveSettingsBtn)
+        root.addView(permHeaderTv)
+        root.addView(notifSettingBtn)
+        root.addView(popupPermBtn)
+        root.addView(overlayPermBtn)
+        root.addView(batterySettingBtn)
 
         scroll.addView(root)
         setContentView(scroll)
@@ -282,6 +405,22 @@ class MainActivity : AppCompatActivity() {
         }
         if (hasLocationPermission() && QuoteData.isAutoLocationEnabled(this)) {
             fetchDeviceLocation(silent = true)
+        }
+    }
+
+    private fun openAppDetails() {
+        try {
+            val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(i)
+        } catch (_: Exception) {
+            val isEn = QuoteData.isEnglish(this)
+            Toast.makeText(
+                this,
+                if (isEn) "Open Settings → Apps → Wallpaper Islami." else "Buka Pengaturan → Aplikasi → Wallpaper Islami.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -395,7 +534,7 @@ class MainActivity : AppCompatActivity() {
         val autoOn = QuoteData.isAutoEnabled(this)
         val palette = QuoteData.getTimePalette(c.tzId)
 
-        titleTv.text = "Wallpaper Islami v1.4"
+        titleTv.text = "Wallpaper Islami v1.6"
         subtitleTv.text = if (isEn) {
             "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
         } else {
@@ -409,6 +548,13 @@ class MainActivity : AppCompatActivity() {
         prevBtn.text = if (isEn) "← Previous" else "← Sebelumnya"
         nextBtn.text = if (isEn) "Next →" else "Berikutnya →"
         applyBtn.text = if (isEn) "Set as Full HD Lock Screen Wallpaper" else "Pasang Jadi Wallpaper Full HD"
+        saveBtn.text = if (isEn) "Save Wallpaper to Gallery" else "Simpan Wallpaper ke Galeri"
+        saveSettingsBtn.text = if (isEn) "Save Settings" else "Simpan Pengaturan"
+        permHeaderTv.text = if (isEn) "Auto-Charging Permissions (One-Tap Setup)" else "Pintasan Izin Otomatis Saat Dicas"
+        notifSettingBtn.text = if (isEn) "1. Enable All Notifications (Pop-up)" else "1. Aktifkan Notifikasi & Pop-up"
+        popupPermBtn.text = if (isEn) "2. Other Permissions (Lock Screen & Background)" else "2. Izin Lain (Layar Kunci & Pop-up Latar)"
+        overlayPermBtn.text = if (isEn) "3. Allow Display Over Other Apps" else "3. Izinkan Tampil di Atas Aplikasi Lain"
+        batterySettingBtn.text = if (isEn) "4. Battery Saver → No Restrictions" else "4. Penghemat Baterai → Tidak Dibatasi"
         val themeName = if (isEn) t.nameEn else t.nameId
         themeBtn.text = if (isEn) "Wallpaper: $themeName" else "Wallpaper: $themeName"
 

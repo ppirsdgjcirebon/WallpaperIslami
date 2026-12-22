@@ -1,6 +1,9 @@
 package com.wallpaperislami.app
 
 import android.app.WallpaperManager
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -258,6 +261,44 @@ object WallpaperRenderer {
                 wm.setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK)
             } else {
                 wm.setBitmap(bmp)
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun saveToGallery(
+        context: Context,
+        quote: QuoteItem,
+        theme: WallTheme,
+        city: CitySchedule,
+        isEnglish: Boolean,
+        useTimeTint: Boolean,
+        landscape: Boolean = false
+    ): Boolean {
+        return try {
+            val w = if (landscape) 1920 else 1080
+            val h = if (landscape) 1080 else 1920
+            val bmp = renderBitmap(context, quote, theme, city, isEnglish, useTimeTint, width = w, height = h)
+            val fileName = "WallpaperIslami_${theme.id}_${quote.id}_${System.currentTimeMillis()}.jpg"
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/WallpaperIslami")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+            resolver.openOutputStream(uri)?.use { out ->
+                bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
             }
             true
         } catch (e: Exception) {
