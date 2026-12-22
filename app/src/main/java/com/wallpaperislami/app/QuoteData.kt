@@ -269,4 +269,9 @@ object QuoteData {
         getPrefs(context).edit().putBoolean("auto_charge_enabled", enabled).apply()
     }
 
+    fun isLiveShowClock(context: Context): Boolean = getPrefs(context).getBoolean("live_show_clock", false)
+    fun setLiveShowClock(context: Context, show: Boolean) {
+        getPrefs(context).edit().putBoolean("live_show_clock", show).apply()
+    }
+
 }

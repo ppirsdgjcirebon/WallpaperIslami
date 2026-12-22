@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prevBtn: Button
     private lateinit var nextBtn: Button
     private lateinit var liveWpBtn: Button
+    private lateinit var liveClockToggleBtn: Button
     private lateinit var applyBtn: Button
     private lateinit var saveBtn: Button
     private lateinit var saveSettingsBtn: Button
@@ -172,6 +173,14 @@ class MainActivity : AppCompatActivity() {
                         ).show()
                     }
                 }
+            }
+        }
+
+        liveClockToggleBtn = Button(this).apply {
+            setOnClickListener {
+                val cur = QuoteData.isLiveShowClock(this@MainActivity)
+                QuoteData.setLiveShowClock(this@MainActivity, !cur)
+                render()
             }
         }
 
@@ -333,6 +342,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(prayerDetailTv)
         root.addView(navRow)
         root.addView(liveWpBtn)
+        root.addView(liveClockToggleBtn)
         root.addView(applyBtn)
         root.addView(saveBtn)
         root.addView(themeBtn)
@@ -563,7 +573,7 @@ class MainActivity : AppCompatActivity() {
         val autoOn = QuoteData.isAutoEnabled(this)
         val palette = QuoteData.getTimePalette(c.tzId)
 
-        titleTv.text = "Wallpaper Islami v2.0"
+        titleTv.text = "Wallpaper Islami v2.1"
         subtitleTv.text = if (isEn) {
             "Full HD Mosques • Time-of-Day Colors • GPS & Charging Mode"
         } else {
@@ -582,7 +592,13 @@ class MainActivity : AppCompatActivity() {
 
         prevBtn.text = if (isEn) "← Previous" else "← Sebelumnya"
         nextBtn.text = if (isEn) "Next →" else "Berikutnya →"
-        liveWpBtn.text = if (isEn) "Set Live Wallpaper (Live Clock & Countdown)" else "Pasang Live Wallpaper (Jam & Hitung Mundur Hidup)"
+        liveWpBtn.text = if (isEn) "Set Live Wallpaper (All Phones)" else "Pasang Live Wallpaper (Cocok Semua HP)"
+        val showLiveClock = QuoteData.isLiveShowClock(this)
+        liveClockToggleBtn.text = if (showLiveClock) {
+            if (isEn) "Live Layout: WITH SECOND CLOCK (Home Screen)" else "Tampilan Live: DENGAN JAM DETIK (Home Screen)"
+        } else {
+            if (isEn) "Live Layout: NO DOUBLE CLOCK (Clean Lock Screen)" else "Tampilan Live: TANPA JAM GANDA (Lock Screen Bersih)"
+        }
         applyBtn.text = if (isEn) "Set Static Full HD Lock Screen Wallpaper" else "Pasang Jadi Wallpaper Full HD (Gambar Diam)"
         saveBtn.text = if (isEn) "Save Wallpaper to Gallery" else "Simpan Wallpaper ke Galeri"
         saveSettingsBtn.text = if (isEn) "Save Settings" else "Simpan Pengaturan"

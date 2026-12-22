@@ -31,7 +31,6 @@ class IslamicLiveWallpaperService : WallpaperService() {
         private var surfW = 0
         private var surfH = 0
 
-        // Cache background bitmap so 1-second ticks stay super light on battery
         private var bgCache: Bitmap? = null
         private var bgCacheKey = ""
 
@@ -105,7 +104,7 @@ class IslamicLiveWallpaperService : WallpaperService() {
                         intArrayOf(
                             withAlpha(topC, (alpha + 24).coerceAtMost(215)),
                             withAlpha(midC, (alpha - 10).coerceAtLeast(100)),
-                            withAlpha(botC, (alpha + 40).coerceAtMost(225))
+                            withAlpha(botC, (alpha + 44).coerceAtMost(228))
                         ),
                         floatArrayOf(0f, 0.5f, 1f),
                         Shader.TileMode.CLAMP
@@ -147,6 +146,7 @@ class IslamicLiveWallpaperService : WallpaperService() {
                 val city = QuoteData.getActiveCity(ctx)
                 val isEn = QuoteData.isEnglish(ctx)
                 val useTint = QuoteData.isTimeTintEnabled(ctx)
+                val showClock = QuoteData.isLiveShowClock(ctx)
                 val palette = QuoteData.getTimePalette(city.tzId)
 
                 val accent = if (useTint) palette.accentColor else theme.accentColor
@@ -176,17 +176,33 @@ class IslamicLiveWallpaperService : WallpaperService() {
                 val locationDate = "${city.name} • ${next.dateText}"
 
                 if (surfW > surfH) {
-                    drawLandscape(
-                        canvas, surfW, surfH, accent, botC, theme.textColor,
-                        batText, next.currentClockFullText, locationDate,
-                        targetLabel, next.countdownText, prayerRow, transText, srcText
-                    )
+                    if (showClock) {
+                        drawLandscapeWithClock(
+                            canvas, surfW, surfH, accent, botC,
+                            batText, next.currentClockFullText, locationDate,
+                            targetLabel, next.countdownText, prayerRow, transText, srcText
+                        )
+                    } else {
+                        drawLandscapeClean(
+                            canvas, surfW, surfH, accent, botC,
+                            batText, locationDate, targetLabel, next.countdownText,
+                            prayerRow, transText, srcText
+                        )
+                    }
                 } else {
-                    drawPortrait(
-                        canvas, surfW, surfH, accent, botC, theme.textColor,
-                        batText, next.currentClockFullText, locationDate,
-                        targetLabel, next.countdownText, prayerRow, transText, srcText
-                    )
+                    if (showClock) {
+                        drawPortraitWithClock(
+                            canvas, surfW, surfH, accent, botC,
+                            batText, next.currentClockFullText, locationDate,
+                            targetLabel, next.countdownText, prayerRow, transText, srcText
+                        )
+                    } else {
+                        drawPortraitClean(
+                            canvas, surfW, surfH, accent, botC,
+                            batText, locationDate, targetLabel, next.countdownText,
+                            prayerRow, transText, srcText
+                        )
+                    }
                 }
             } catch (_: Exception) {
                 // ignore transient surface errors
@@ -199,13 +215,213 @@ class IslamicLiveWallpaperService : WallpaperService() {
             }
         }
 
-        private fun drawLandscape(
+        // UNIVERSAL CLEAN LANDSCAPE (no double clock; leaves top space open for ANY device's Lock Screen clock)
+        private fun drawLandscapeClean(
             canvas: Canvas,
             w: Int,
             h: Int,
             accent: Int,
             botC: Int,
-            textColor: Int,
+            batText: String,
+            locationDate: String,
+            targetLabel: String,
+            countdownText: String,
+            prayerRow: String,
+            transText: String,
+            srcText: String
+        ) {
+            val sx = w / 1920f
+            val sy = h / 1080f
+            val cx = w / 2f
+
+            if (batText.isNotEmpty()) {
+                val batPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    textSize = 24f * sy
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                canvas.drawText(batText, 44f * sx, 62f * sy, batPaint)
+            }
+
+            // Place sleek mint-bordered countdown card + prayer row + quote in the lower half
+            val cardW = w * 0.56f
+            val cardLeft = (w - cardW) / 2f
+            val cardRight = cardLeft + cardW
+            val cardH = 166f * sy
+            val cardTop = h * 0.50f
+            val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardH)
+
+            val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(botC, 152) }
+            val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f * sy
+                color = withAlpha(accent, 210)
+            }
+            val rad = 32f * sy
+            canvas.drawRoundRect(cardRect, rad, rad, cardFill)
+            canvas.drawRoundRect(cardRect, rad, rad, cardStroke)
+
+            val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 24f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                letterSpacing = 0.04f
+            }
+            val cdPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                textSize = 80f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                letterSpacing = 0.08f
+            }
+            canvas.drawText(targetLabel, cx, cardTop + 50f * sy, labelPaint)
+            canvas.drawText(countdownText, cx, cardTop + 132f * sy, cdPaint)
+
+            val rowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(Color.WHITE, 238)
+                textSize = 24f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val rowY = cardTop + cardH + 46f * sy
+            canvas.drawText(prayerRow, cx, rowY, rowPaint)
+
+            val transW = (w * 0.72f).toInt()
+            val transPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(Color.WHITE, 232)
+                textSize = 26f * sy
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            }
+            val trLayout = buildLayout("“$transText”", transPaint, transW)
+            val trY = rowY + 26f * sy
+            canvas.save()
+            canvas.translate(cx - transW / 2f, trY)
+            trLayout.draw(canvas)
+            canvas.restore()
+
+            val srcPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                textSize = 23f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val srcY = trY + trLayout.height + 34f * sy
+            canvas.drawText(srcText, cx, srcY, srcPaint)
+
+            val locPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(Color.WHITE, 210)
+                textSize = 22f * sy
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(locationDate, cx, (h - 52f * sy).coerceAtLeast(srcY + 34f * sy), locPaint)
+        }
+
+        // UNIVERSAL CLEAN PORTRAIT (no double clock; leaves top 38% open for ANY phone's Lock Screen clock)
+        private fun drawPortraitClean(
+            canvas: Canvas,
+            w: Int,
+            h: Int,
+            accent: Int,
+            botC: Int,
+            batText: String,
+            locationDate: String,
+            targetLabel: String,
+            countdownText: String,
+            prayerRow: String,
+            transText: String,
+            srcText: String
+        ) {
+            val sx = w / 1080f
+            val sy = h / 1920f
+            val cx = w / 2f
+
+            if (batText.isNotEmpty()) {
+                val batPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    textSize = 28f * sy
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                canvas.drawText(batText, 48f * sx, 92f * sy, batPaint)
+            }
+
+            val cardLeft = 68f * sx
+            val cardRight = w - 68f * sx
+            val contentW = (cardRight - cardLeft).toInt()
+            val cardTop = h * 0.40f
+            val cardH = 230f * sy
+            val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardH)
+
+            val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(botC, 152) }
+            val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3.5f * sy
+                color = withAlpha(accent, 210)
+            }
+            val rad = 36f * sy
+            canvas.drawRoundRect(cardRect, rad, rad, cardFill)
+            canvas.drawRoundRect(cardRect, rad, rad, cardStroke)
+
+            val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 30f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val cdPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                textSize = 104f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                letterSpacing = 0.08f
+            }
+            canvas.drawText(targetLabel, cx, cardTop + 70f * sy, labelPaint)
+            canvas.drawText(countdownText, cx, cardTop + 178f * sy, cdPaint)
+
+            val rowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(Color.WHITE, 238)
+                textSize = 26f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val rowY = cardTop + cardH + 68f * sy
+            canvas.drawText(prayerRow, cx, rowY, rowPaint)
+
+            val transPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(Color.WHITE, 232)
+                textSize = 33f * sy
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            }
+            val trLayout = buildLayout("“$transText”", transPaint, contentW)
+            val trY = rowY + 56f * sy
+            canvas.save()
+            canvas.translate(cx - contentW / 2f, trY)
+            trLayout.draw(canvas)
+            canvas.restore()
+
+            val srcPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                textSize = 29f * sy
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            canvas.drawText(srcText, cx, trY + trLayout.height + 50f * sy, srcPaint)
+
+            val locPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(Color.WHITE, 215)
+                textSize = 27f * sy
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(locationDate, cx, h - 135f * sy, locPaint)
+        }
+
+        // OPTIONAL FULL CLOCK LANDSCAPE (exact match to Mode Charge screenshot)
+        private fun drawLandscapeWithClock(
+            canvas: Canvas,
+            w: Int,
+            h: Int,
+            accent: Int,
+            botC: Int,
             batText: String,
             clockText: String,
             locationDate: String,
@@ -218,7 +434,6 @@ class IslamicLiveWallpaperService : WallpaperService() {
             val sx = w / 1920f
             val sy = h / 1080f
 
-            // Top-left battery status (exact match to Mode Charge screenshot)
             if (batText.isNotEmpty()) {
                 val batPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = accent
@@ -228,7 +443,6 @@ class IslamicLiveWallpaperService : WallpaperService() {
                 canvas.drawText(batText, 44f * sx, 68f * sy, batPaint)
             }
 
-            // Left column: live HH:mm:ss clock + location/date (no Arabic text, exact match to screenshot)
             val leftCenterX = w * 0.275f
             val clockPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -247,7 +461,6 @@ class IslamicLiveWallpaperService : WallpaperService() {
             canvas.drawText(clockText, leftCenterX, clockY, clockPaint)
             canvas.drawText(locationDate, leftCenterX, clockY + 56f * sy, datePaint)
 
-            // Right column: mint-bordered countdown card + 5 prayer times + quote + source
             val cardLeft = w * 0.525f
             val cardRight = w * 0.955f
             val rightCenterX = (cardLeft + cardRight) / 2f
@@ -291,9 +504,7 @@ class IslamicLiveWallpaperService : WallpaperService() {
             val cardTop = (h - totalRightH) / 2f + 34f * sy
             val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardH)
 
-            val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = withAlpha(botC, 145)
-            }
+            val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(botC, 145) }
             val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 3f * sy
@@ -318,13 +529,13 @@ class IslamicLiveWallpaperService : WallpaperService() {
             canvas.drawText(srcText, rightCenterX, trY + trLayout.height + 32f * sy, srcPaint)
         }
 
-        private fun drawPortrait(
+        // OPTIONAL FULL CLOCK PORTRAIT
+        private fun drawPortraitWithClock(
             canvas: Canvas,
             w: Int,
             h: Int,
             accent: Int,
             botC: Int,
-            textColor: Int,
             batText: String,
             clockText: String,
             locationDate: String,
